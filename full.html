@@ -2960,10 +2960,11 @@ const Desk = (() => {
     return [
       ['🍎', [['About This Toolbox', openAbout], '-', ['How to use…', () => openHelp(active && active.app)], '-', ['Show the skeleton', togglePuppet, Puppet.on ? '✓' : ''], ['Classic Toolbox (tabs)', classic], ...(FORCED ? [['Request Mobile Site', () => { SS.set('mode', 'mobile'); location.reload(); }]] : []), [SND.on ? 'Sounds off' : 'Sounds on', () => { SND.on = !SND.on; LS.set('snd', SND.on); }], '-', ['Restart…', restart], ['Shut Down…', shutdown], '-', ['Log Out Nando…', logout, '⇧⌘Q']]],
       [appName, [['About ' + appName, () => openHelp(active && active.app)], '-', ['Hide ' + appName, () => active && minimize(active), '⌘H'], ['Quit ' + appName, () => active && closeWin(active), '⌘Q']], 'app'],
+      ...(active && (active.app === 'nandamp' || active.id === 'waves3d') ? [['Visualizer', [['3D Waves: Milkdrop inside 3D waveforms', open3DWaves, active.id === 'waves3d' ? '✓' : ''], '-', ['Classic Nandamp visualizer', () => openNandamp()]]]] : []),
       ['File', [['New Finder Window', () => openFinder('apps'), '⌘N'], ['Open…', () => openFinder('apps'), '⌘O'], '-', ...(hs ? hs.routes.map(k => ['Send to ' + NAMES[k], hs.ok(k) ? () => handOff(active.app, k) : null]) : []), ...(hs ? ['-'] : []), ['Close Window', () => active && closeWin(active), '⌘W']]],
       ['Edit', [['Undo', null, '⌘Z'], ['Cut', null, '⌘X'], ['Copy', null, '⌘C'], ['Paste', null, '⌘V'], '-', ['Empty Recycle Bin…', emptyBin]]],
       ['View', [['Clean Up Desktop', () => { st.pos = {}; saveState(); renderIcons(); }], ['Restore all desktop icons', () => { st = { icons: DEFAULT_ICONS.slice(), pos: {}, bin: [], v2: 1 }; saveState(); renderIcons(); renderDock(); }], '-', ['Enter Full Screen', () => { document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {}); }]]],
-      ['Go', [['Applications', () => openFinder('apps')], ['Games', () => openFinder('games')], ['Leaderboards', () => openScores()], ['Music', () => openFinder('music')], ['Recycle Bin', openBin], '-', ...APPS.map(x => [x.name, () => openApp(x.id)])]],
+      ['Go', [['Applications', () => openFinder('apps')], ['Games', () => openFinder('games')], ['Leaderboards', () => openScores()], ['Music', () => openFinder('music')], ['Nandamp 3D Waves', open3DWaves], ['Recycle Bin', openBin], '-', ...APPS.map(x => [x.name, () => openApp(x.id)])]],
       ['Window', [['Minimize', () => active && minimize(active), '⌘M'], ['Zoom', () => active && zoom(active)], '-', ...wins.map(w => [w.title, () => { if (w.min) restore(w); focus(w); }, w === active ? '✓' : ''])]],
       ['Help', [['Toolbox Help', () => openHelp(active && active.app)], ['About This Toolbox', openAbout]]]
     ];
@@ -3102,6 +3103,12 @@ const Desk = (() => {
     const ex = wins.find(w => w.app === 'nandamp'); if (ex) { if (ex.min) restore(ex); focus(ex); if (play != null && ex.player) ex.player.play(play); return ex; }
     const c = el('div', 'nampw'); c.style.height = '100%'; const w = openWin({ app: 'nandamp', title: 'Nandamp', icon: 'nandamp', content: c, w: 560, h: 478, frameless: true }); w.el.classList.add('native-skin');
     w.player = Nandamp.build(c, { autoplay: play != null, close: () => closeWin(w), min: () => minimize(w), drag: e => dragStart(e, w, 'move') }); return w;
+  }
+  /* Nandamp › Visualizer › 3D Waves: the 3D-waveform editor (apps/nandamp3d) in its own window */
+  function open3DWaves() {
+    const ex = wins.find(w => w.id === 'waves3d'); if (ex) { if (ex.min) restore(ex); focus(ex); return ex; }
+    const c = el('div', '', '<iframe src="apps/nandamp3d/index.html" title="Nandamp 3D Waves" allow="autoplay; fullscreen; clipboard-write" style="width:100%;height:100%;border:0;display:block;background:#120e0c"></iframe>'); c.style.height = '100%';
+    const A = area(); return openWin({ id: 'waves3d', title: 'Nandamp · 3D Waves', icon: 'nandamp', content: c, w: Math.min(1320, A.w - 40), h: Math.min(880, A.h - 20) });
   }
   function openFluid() {
     const ex = wins.find(w => w.app === 'fluid'); if (ex) { if (ex.min) restore(ex); focus(ex); return ex; }
