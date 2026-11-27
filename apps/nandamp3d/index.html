@@ -159,7 +159,7 @@ dialog .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:cent
       <span class="time" id="time">0:00.0 / 0:00</span>
       <button id="undo" title="Undo (Ctrl/Cmd+Z)" aria-label="Undo">↶</button><button id="redo" title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo">↷</button>
       <label class="file" style="background:#a066ff;color:#fff;border-color:#a066ff" title="Pick an audio file: it gets its own audio track and its own 3D wave">＋ Add waveform<input type="file" id="addAud3" accept="audio/*,.wav,.mp3,.flac,.ogg,.m4a,.aac,.aif,.aiff" multiple></label>
-      <label class="file" title="Load a song: replaces the main audio track and fits the waves to it">🎧 Song<input type="file" id="upSong" accept="audio/*,.wav,.mp3,.flac,.ogg,.m4a,.aac,.aif,.aiff"></label>
+      <label class="file" title="Swap the song inside the selected waveform">🎧 Replace song<input type="file" id="upSong" accept="audio/*,.wav,.mp3,.flac,.ogg,.m4a,.aac,.aif,.aiff"></label>
       <label class="file" title="Load footage: replaces the main video track">🎞 Video<input type="file" id="upVid" accept="video/*,.mp4,.mov,.webm,.m4v"></label>
       <button id="fs">Fullscreen</button>
     </div>
@@ -176,7 +176,6 @@ dialog .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:cent
       <div class="row2"><span class="lbl">Look</span><select id="wLook" aria-label="Wave look"><option value="0">Silhouette (flat, no light)</option><option value="1">Lit 3D object</option></select></div>
       <div class="row2"><span class="lbl">Shape</span><div class="seg parch" id="wStyle"><button data-v="0" aria-pressed="true">Track wave</button><button data-v="1" aria-pressed="false">Live scope</button></div></div>
       <div class="row2"><span class="lbl">Audio from</span><select id="wSrc" aria-label="Audio source track"></select></div>
-      <label class="file" title="Load a different song that only drives this wave, on its own audio track">🎧 Own song for this wave<input type="file" id="wSong" accept="audio/*,.wav,.mp3,.flac,.ogg,.m4a,.aac,.aif,.aiff"></label>
       <label class="sl">Depth<input type="range" id="wDepth" min="0" max=".5" step=".01"><output></output></label>
       <label class="sl">Footage mix<input type="range" id="wFoot" min="0" max="1" step=".05"><output></output></label>
       <label class="sl">Idle sway<input type="range" id="wSway" min="0" max="1.5" step=".05"><output></output></label>
@@ -412,7 +411,8 @@ function clipEl(c){if(c.el)return c.el;const m=media[c.media];const L=laneById(c
  c.el=el;return el}
 function moveClipLane(c,lid){const L=laneById(lid);if(c.src){try{c.src.disconnect()}catch(e){}c.src.connect(L.bus)}c.lane=lid}
 const seekEl=(el,t)=>{try{el.currentTime=Math.max(0,t)}catch(e){}};
-function sync(){for(const c of clips){const L=laneById(c.lane);if(!L||(L.kind!=='video'&&L.kind!=='audio'))continue;const el=clipEl(c);
+function syncLinks(){for(const c of[...clips]){if(!c.link)continue;const w=clipById(c.link);if(!w){removeClip(c);continue}c.start=w.start;c.in=w.in;c.dur=w.dur;if(w.media&&c.media!==w.media){dropClipEl(c);c.media=w.media}}}
+function sync(){syncLinks();for(const c of clips){const L=laneById(c.lane);if(!L||(L.kind!=='video'&&L.kind!=='audio'))continue;const el=clipEl(c);
  const act=T>=c.start&&T<c.start+c.dur,tg=T-c.start+c.in;
  if(act){if(playing){if(el.paused){seekEl(el,tg);el.play().catch(()=>{})}else if(Math.abs(el.currentTime-tg)>.25&&!el.seeking)seekEl(el,tg)}
   else{if(!el.paused)el.pause();if(Math.abs(el.currentTime-tg)>.04&&!el.seeking)seekEl(el,tg)}}
@@ -744,17 +744,14 @@ const scr=$('#screen');
 scr.addEventListener('dragover',e=>{e.preventDefault();scr.classList.add('drag')});scr.addEventListener('dragleave',()=>scr.classList.remove('drag'));
 scr.addEventListener('drop',e=>{e.preventDefault();scr.classList.remove('drag');for(const f of e.dataTransfer.files)if(/^(audio|video)\//.test(f.type)||/\.(wav|mp3|flac|ogg|m4a|aac|aiff?|mp4|mov|webm|m4v)$/i.test(f.name))(kindOf(f)==='audio'?addAudioWave(f):loadVideo(f))});
 /* replace the main song: clears the first audio track, puts the song at 0:00 and stretches waves, titles and footage to fit */
-async function loadSong(f){actx.resume().catch(()=>{});pause();say('Loading '+f.name+'…');
+async function loadSong(f){actx.resume().catch(()=>{});pause();const w=selWave||lanes.find(l=>l.kind==='wave');if(!w){addAudioWave(f);return}say('Loading '+f.name+'…');
  const url=URL.createObjectURL(f);const m={id:nid(),kind:'audio',name:f.name,url,dur:0,peaks:null,blob:f};media[m.id]=m;
  m.dur=await probe(url,'audio');if(!m.dur){say('This browser can’t play '+f.name+'. Try a WAV, MP3, M4A or FLAC.');return}
- const oldEnd=projDur();let A=lanes.find(l=>l.kind==='audio');if(!A){A=mkLane('audio','Audio 1');lanes.push(A)}
- for(const c of clips.filter(c=>c.lane===A.id))removeClip(c);
- clips.push({id:nid(),lane:A.id,media:m.id,start:0,in:0,dur:m.dur});
- for(const c of clips){const L=laneById(c.lane);if((L.kind==='wave'||L.kind==='title')&&Math.abs(c.start+c.dur-oldEnd)<.6)c.dur=Math.max(.5,m.dur-c.start);
-  if(L.kind==='video'&&Math.abs(c.start+c.dur-oldEnd)<.6&&media[c.media])c.dur=Math.min(media[c.media].dur-c.in,Math.max(.5,m.dur-c.start))}
- for(const w of lanes)if(w.kind==='wave'){w.src=A.id;connectWave(w)}
- fillSrc();seek(0);renderCues();tlDirty=true;commit();say('Loaded '+f.name+'. Press ▶.');
- f.arrayBuffer().then(b=>decodePeaks(m,b))}
+ let A=laneById(w.src);if(!A||lanes.some(l=>l.kind==='wave'&&l!==w&&l.src===A.id)){A=mkLane('audio','Audio · '+w.name,{hidden:true});lanes.push(A);w.src=A.id;connectWave(w)}
+ for(const c of clips.filter(c=>c.lane===A.id))removeClip(c);for(const c of clips.filter(c=>c.lane===w.id))removeClip(c);
+ const wc={id:nid(),lane:w.id,media:m.id,start:0,in:0,dur:m.dur};clips.push(wc);clips.push({id:nid(),lane:A.id,media:m.id,start:0,in:0,dur:m.dur,link:wc.id});
+ const V=clips.find(c=>laneById(c.lane).kind==='video'&&c.start===0);if(V&&media[V.media])V.dur=Math.min(media[V.media].dur-V.in,m.dur);
+ fillSrc();seek(0);tlDirty=true;commit();say('Loaded '+f.name+' into '+w.name+'. Press ▶.');f.arrayBuffer().then(b=>decodePeaks(m,b))}
 async function loadVideo(f){pause();const url=URL.createObjectURL(f);const m={id:nid(),kind:'video',name:f.name,url,dur:0,peaks:null,blob:f};media[m.id]=m;
  m.dur=await probe(url,'video');if(!m.dur){say('This browser can’t play '+f.name+'. Try an MP4 (H.264) or WebM.');return}
  let V=lanes.find(l=>l.kind==='video');if(!V){V=mkLane('video','Video 1');lanes.splice(lanes.findIndex(l=>l.kind==='audio'),0,V)}
@@ -770,13 +767,12 @@ async function addAudioWave(f){actx.resume().catch(()=>{});say('Adding '+f.name+
  m.dur=await probe(url,'audio');if(!m.dur){say('This browser can’t play '+f.name+'. Try a WAV, MP3, M4A or FLAC.');return}
  const start=T>=projDur()-.05?0:T;
  const nm=f.name.replace(/\.[^.]+$/,'').slice(0,28);
- const A=mkLane('audio','Audio · '+nm);lanes.push(A);
- clips.push({id:nid(),lane:A.id,media:m.id,start,in:0,dur:m.dur});
+ const A=mkLane('audio','Audio · '+nm,{hidden:true});lanes.push(A);
  const n=lanes.filter(l=>l.kind==='wave').length;waveN++;
  const w=mkWave(nm,{src:A.id,preset:n%2?'cauldron':'davinci',pal:n%2?1:0,base:{x:0,y:Math.max(-1.1,Math.min(1.1,-.55+(n%4)*.45)),z:0,rx:16,ry:0,rz:0,s:.9,h:.2}});
  const idx=lanes.findIndex(l=>l.kind==='wave');lanes.splice(idx<0?1:idx,0,w);
- clips.push({id:nid(),lane:w.id,start,in:0,dur:m.dur});
- selectWave(w);fillSrc();tlDirty=true;commit();say(f.name+' added with its own wave. Drag it on the monitor to place it.');
+ const wc={id:nid(),lane:w.id,media:m.id,start,in:0,dur:m.dur};clips.push(wc);clips.push({id:nid(),lane:A.id,media:m.id,start,in:0,dur:m.dur,link:wc.id});
+ selectWave(w);fillSrc();tlDirty=true;commit();say(f.name+' added as a new waveform. Drag it on the monitor to place it.');
  f.arrayBuffer().then(b=>decodePeaks(m,b))}
 function addWave(){const n=lanes.filter(l=>l.kind==='wave').length+1;const A=lanes.find(l=>l.kind==='audio');
  const w=mkWave('Wave '+n,{src:A?A.id:null,preset:n%2?'davinci':'cauldron',pal:n%2?0:1,base:{y:-.55+((n*.37)%1)*.9,h:.18}});
@@ -800,17 +796,17 @@ function renderTL(){if(!document.body.classList.contains('tlm'))return;const p=p
  for(let i=0;i*stp<dur;i++){const t=i*stp,x=Math.round(t*p)+.5,major=i%2===0;g.fillStyle=major?'#5a5a66':'#3a3a44';g.fillRect(x,major?10:16,1,major?12:6);if(major){g.fillStyle='#9a9aa8';g.fillText((t%1?t.toFixed(1):t)+'s',x+4,11)}}
  rr.append(rc);inner.append(rr);
  const cnt={video:0,audio:0,wave:0,title:0};
- for(const L of lanes){cnt[L.kind]++;const row=mk('div','trow'+(L.kind==='audio'?' a':''));const hd=mk('div','thead'+(L===selWave?' sel':''));hd.title=L.name;
+ for(const L of lanes){if(L.hidden||(L.kind==='title'&&!clips.some(c=>c.lane===L.id)))continue;cnt[L.kind]++;const row=mk('div','trow'+(L.kind==='audio'?' a':''));const hd=mk('div','thead'+(L===selWave?' sel':''));hd.title=L.name;
   const id=mk('span','tid',PFX[L.kind]+cnt[L.kind]);id.style.background=KCOL[L.kind];hd.append(id,mk('span','nm',L.name));
-  if(L.kind==='wave')hd.addEventListener('click',()=>selectWave(L));
+  if(L.kind==='wave'){hd.addEventListener('click',()=>selectWave(L));const A=laneById(L.src);if(A&&A.hidden){const mu=mk('button',A.muted?'on':'','M');mu.title=A.muted?'Unmute':'Mute (the wave keeps reacting)';mu.addEventListener('click',ev=>{ev.stopPropagation();A.muted=!A.muted;A.out.gain.value=A.muted?0:1;tlDirty=true;commit()});hd.append(mu)}}
   if(L.kind==='audio'){const mu=mk('button',L.muted?'on':'','M');mu.title=L.muted?'Unmute (the wave keeps reacting)':'Mute (the wave keeps reacting)';mu.addEventListener('click',ev=>{ev.stopPropagation();L.muted=!L.muted;L.out.gain.value=L.muted?0:1;tlDirty=true;commit()});hd.append(mu)}
   const x=mk('button',null,'✕');x.title='Delete track';x.addEventListener('click',ev=>{ev.stopPropagation();removeLane(L);commit()});hd.append(x);
   const ln=mk('div','tlane');ln.dataset.lane=L.id;ln.style.width=wpx+'px';
   for(const c of clips){if(c.lane!==L.id)continue;const e=mk('div','clip k-'+L.kind+(c===selClip?' sel':''));e.dataset.clip=c.id;e.style.left=c.start*p+'px';e.style.width=Math.max(6,c.dur*p)+'px';
    const m=media[c.media];
-   if(L.kind==='audio'&&m&&m.peaks){const cw=Math.min(4000,Math.max(6,Math.round(c.dur*p)));const k=mk('canvas');k.width=cw;k.height=30;const kg=k.getContext('2d');kg.fillStyle='#bff0cf';
+   if((L.kind==='audio'||L.kind==='wave')&&m&&m.peaks){const cw=Math.min(4000,Math.max(6,Math.round(c.dur*p)));const k=mk('canvas');k.width=cw;k.height=30;const kg=k.getContext('2d');kg.fillStyle='#bff0cf';
     for(let i=0;i<cw;i+=2){const t0=c.in+i/p,[a,b]=peakAt(m,t0,t0+2/p)||[0,0];kg.fillRect(i,15-a*14,1.4,(a-b)*14+1)}e.append(k)}
-   e.append(mk('span',null,L.kind==='title'?(c.text||'(no title)'):L.kind==='wave'?(L.name+' · '+(PRE[L.preset]?PRE[L.preset].name:'')):(m?m.name:'')));
+   e.append(mk('span',null,L.kind==='title'?(c.text||'(no title)'):L.kind==='wave'?(L.name+(m?' · '+m.name:'')+' · '+(PRE[L.preset]?PRE[L.preset].name:'')):(m?m.name:'')));
    e.append(mk('div','hl'),mk('div','hr'));ln.append(e)}
   if(L.kind==='wave'&&L.animate)L.kf.forEach((f,i)=>{const d=mk('div','kf');d.style.left=f.t*p+'px';d.dataset.kf=i;d.dataset.lane=L.id;d.title='Keyframe '+fmtT(f.t);ln.append(d)});
   row.append(hd,ln);inner.append(row)}
@@ -840,11 +836,13 @@ tl.addEventListener('pointerup',endT);tl.addEventListener('pointercancel',endT);
 tl.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey){e.preventDefault();const z=$('#zoom');z.value=Math.max(8,Math.min(240,+z.value*(e.deltaY<0?1.12:.89)));R.zoom=+z.value;tlDirty=true}},{passive:false});
 function removeClip(c){const i=clips.indexOf(c);if(i<0)return;if(c.el){c.el.pause();if(c.src)try{c.src.disconnect()}catch(e){}}clips.splice(i,1);if(selClip===c)selClip=null;renderCues();tlDirty=true}
 function removeLane(L){for(const c of clips.filter(c=>c.lane===L.id))removeClip(c);lanes.splice(lanes.indexOf(L),1);
+ if(L.kind==='wave'){const A=laneById(L.src);if(A&&A.hidden&&!lanes.some(l=>l.kind==='wave'&&l.src===A.id)){for(const c of clips.filter(c=>c.lane===A.id))removeClip(c);try{A.out.disconnect()}catch(e){}lanes.splice(lanes.indexOf(A),1)}}
  if(L.kind==='wave'&&L.viz){try{L.viz.disconnectAudio(L.con)}catch(e){}}if(selWave===L)selectWave(lanes.find(l=>l.kind==='wave')||null);
  if(L.kind==='audio')for(const w of lanes)if(w.kind==='wave'&&w.src===L.id){const A=lanes.find(l=>l.kind==='audio');w.src=A?A.id:null;connectWave(w)}
  renderWaveTabs();fillSrc();tlDirty=true}
 function splitAt(c,t){if(!c||t<=c.start+.05||t>=c.start+c.dur-.05)return;const cut=t-c.start;
- const n=Object.assign({},c,{id:nid(),el:null,src:null,start:t,in:c.in+cut,dur:c.dur-cut});c.dur=cut;clips.push(n);selClip=n;renderCues();tlDirty=true}
+ const n=Object.assign({},c,{id:nid(),el:null,src:null,start:t,in:c.in+cut,dur:c.dur-cut});c.dur=cut;clips.push(n);
+ const la=clips.find(x=>x.link===c.id);if(la)clips.push(Object.assign({},la,{id:nid(),el:null,src:null,link:n.id}));selClip=n;renderCues();tlDirty=true}
 function splitClip(){splitAt(selClip,T)}
 $('#split').addEventListener('click',splitClip);
 $('#delClip').addEventListener('click',()=>selClip&&removeClip(selClip));
@@ -859,9 +857,9 @@ document.addEventListener('keydown',e=>{const tag=document.activeElement&&docume
  else if(e.key==='ArrowLeft')seek(T-(e.shiftKey?1:1/30));else if(e.key==='ArrowRight')seek(T+(e.shiftKey?1:1/30))});
 
 /* ================= undo / redo ================= */
-const WF=['form','name','preset','pal','style','src','depth','lit','foot','sway','win','refl','animate','muted'];
+const WF=['hidden','form','name','preset','pal','style','src','depth','lit','foot','sway','win','refl','animate','muted'];
 function snap(){return JSON.stringify({lanes:lanes.map(L=>{const o={id:L.id,kind:L.kind};for(const k of WF)if(k in L)o[k]=L[k];if(L.kind==='wave'){o.kf=L.kf;o.base=L.base}return o}),
- clips:clips.map(c=>({id:c.id,lane:c.lane,media:c.media,start:c.start,in:c.in,dur:c.dur,text:c.text}))})}
+ clips:clips.map(c=>({id:c.id,lane:c.lane,media:c.media,start:c.start,in:c.in,dur:c.dur,text:c.text,link:c.link}))})}
 let hist=[],hi=-1,restoring=false;
 function commit(){if(restoring)return;const sn=snap();if(hist[hi]===sn)return;hist=hist.slice(0,hi+1);hist.push(sn);if(hist.length>200)hist.shift();hi=hist.length-1}
 const later=()=>setTimeout(commit,0);
@@ -879,23 +877,13 @@ function restore(sn){restoring=true;const d=JSON.parse(sn);
  const keepC=new Set(d.clips.map(c=>c.id));
  for(const c of[...clips])if(!keepC.has(c.id)){dropClipEl(c);clips.splice(clips.indexOf(c),1)}
  for(const o of d.clips){let c=clipById(o.id);if(!c){c={id:o.id};clips.push(c)}
-  if(c.lane!==undefined&&c.lane!==o.lane&&c.src)moveClipLane(c,o.lane);Object.assign(c,{lane:o.lane,media:o.media,start:o.start,in:o.in,dur:o.dur,text:o.text})}
+  if(c.lane!==undefined&&c.lane!==o.lane&&c.src)moveClipLane(c,o.lane);Object.assign(c,{lane:o.lane,media:o.media,start:o.start,in:o.in,dur:o.dur,text:o.text,link:o.link})}
  if(selClip&&!clipById(selClip.id))selClip=null;
  selectWave((selWave&&laneById(selWave.id))||lanes.find(l=>l.kind==='wave')||null);renderCues();fillSrc();renderWaveTabs();seek(Math.min(T,projDur()));tlDirty=true;restoring=false}
 function dropClipEl(c){if(c.el){c.el.pause();if(c.src)try{c.src.disconnect()}catch(e){}c.el=null;c.src=null}}
 function undo(){if(hi>0){hi--;restore(hist[hi]);say('Undo')}}
 function redo(){if(hi<hist.length-1){hi++;restore(hist[hi]);say('Redo')}}
 $('#undo').addEventListener('click',undo);$('#redo').addEventListener('click',redo);
-
-/* a separate song that drives only the selected wave */
-$('#wSong').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';const w=selWave;if(!f||!w)return;actx.resume().catch(()=>{});
- const url=URL.createObjectURL(f);const m={id:nid(),kind:'audio',name:f.name,url,dur:0,peaks:null,blob:f};media[m.id]=m;
- m.dur=await probe(url,'audio');if(!m.dur){say('This browser can’t play '+f.name+'.');return}
- let A=laneById(w.src);const shared=!A||lanes.some(l=>l.kind==='wave'&&l!==w&&l.src===A.id);
- if(shared){A=mkLane('audio','Audio · '+w.name);lanes.push(A)}else for(const c of clips.filter(c=>c.lane===A.id))removeClip(c);
- clips.push({id:nid(),lane:A.id,media:m.id,start:0,in:0,dur:m.dur});
- w.src=A.id;connectWave(w);for(const c of clips)if(c.lane===w.id&&c.start+c.dur<m.dur&&c===clips.filter(k=>k.lane===w.id).sort((a,b)=>b.start-a.start)[0])c.dur=m.dur-c.start;
- fillSrc();tlDirty=true;commit();say(f.name+' now drives '+w.name+'.');f.arrayBuffer().then(b=>decodePeaks(m,b))});
 
 /* ================= save / open project (.zip: project.json + media) ================= */
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
@@ -963,21 +951,21 @@ $('#save').addEventListener('click',async()=>{const n=$('#saveNote');if(!outBlob
 
 /* ================= demo project ================= */
 S.aspect='16:9';setAspect('16:9');
-const TL=mkLane('title','Titles'),V1=mkLane('video','Video 1'),A1=mkLane('audio','Audio 1');
-const W1=mkWave("Da Vinci wave",{preset:'davinci',pal:0,src:A1.id,base:{x:0,y:-.5,z:0,rx:16,ry:0,rz:0,s:1,h:.24}});
-const W2=mkWave('Dark wave',{preset:'cauldron',pal:1,src:A1.id,depth:.08,base:{x:0,y:.12,z:-1.2,rx:-8,ry:0,rz:0,s:.8,h:.13}});
-lanes.push(TL,W2,W1,V1,A1);
+const TL=mkLane('title','Titles'),V1=mkLane('video','Video 1'),A1=mkLane('audio','Audio · 1',{hidden:true}),A2=mkLane('audio','Audio · 2',{hidden:true});
+const W1=mkWave('1',{preset:'davinci',pal:0,src:A1.id,base:{x:0,y:-.55,z:0,rx:16,ry:0,rz:0,s:1,h:.22}});
+const W2=mkWave('2',{preset:'cauldron',pal:1,src:A2.id,base:{x:0,y:.3,z:-.6,rx:10,ry:0,rz:0,s:.9,h:.18}});
+lanes.push(TL,W2,W1,V1,A1,A2);
 const mV={id:nid(),kind:'video',name:'Rotterdam from above (demo)',url:'demo/rotterdam.mp4',dur:40,peaks:null};media[mV.id]=mV;
 const DUR=26.5;
 clips.push({id:nid(),lane:V1.id,media:mV.id,start:0,in:0,dur:DUR});
-clips.push({id:nid(),lane:W1.id,start:0,in:0,dur:DUR},{id:nid(),lane:W2.id,start:4,in:0,dur:DUR-4});
-for(const[s,d,x]of[[0,9,'WAAR IZ DIE WAGGIE'],[9,9,'ROTTERDAM 010'],[18,DUR-18,'NAND AMP']])clips.push({id:nid(),lane:TL.id,start:s,in:0,dur:d,text:x});
+const W1c={id:nid(),lane:W1.id,start:0,in:0,dur:26.53},W2c={id:nid(),lane:W2.id,start:0,in:0,dur:26.53};clips.push(W1c,W2c);
 selectWave(W1);renderCues();setTimeout(()=>{if(hi<0)commit()},0);
 if(!useBC)say('The Milkdrop engine didn’t load, so a built-in look stands in for it.');
-(async()=>{try{const r=await fetch('demo/track.mp3');const buf=await r.arrayBuffer();
- const ab=new Blob([buf.slice(0)],{type:'audio/mpeg'});const mA={id:nid(),kind:'audio',name:'waar iz die waggie (demo).mp3',url:URL.createObjectURL(ab),blob:ab,dur:26.53,peaks:null};media[mA.id]=mA;
- clips.push({id:nid(),lane:A1.id,media:mA.id,start:0,in:0,dur:26.53});decodePeaks(mA,buf);tlDirty=true;hist=[];hi=-1;commit();
- if(useBC)say('Demo loaded. Press ▶ (Space). Click a wave on the monitor and drag it; ◆ Key keyframes it.')}catch(e){say('Drop a video and an audio file here to start.')}})();
+(async()=>{try{for(const[file,name,wc,A]of[['demo/1.mp3','1.mp3',W1c,A1],['demo/2.mp3','2.mp3',W2c,A2]]){const r=await fetch(file);const buf=await r.arrayBuffer();
+ const ab=new Blob([buf.slice(0)],{type:'audio/mpeg'});const m={id:nid(),kind:'audio',name,url:URL.createObjectURL(ab),blob:ab,dur:26.53,peaks:null};media[m.id]=m;
+ wc.media=m.id;clips.push({id:nid(),lane:A.id,media:m.id,start:0,in:0,dur:26.53,link:wc.id});decodePeaks(m,buf)}
+ tlDirty=true;hist=[];hi=-1;commit();
+ if(useBC)say('Press ▶ (Space). Click a wave on the monitor and drag it. ＋ Add waveform adds another song.')}catch(e){say('Drop a video and an audio file here to start.')}})();
 requestAnimationFrame(frame);
 }
 </script>
