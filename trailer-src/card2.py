@@ -27,7 +27,12 @@ def skateboard(w=520):
     for x in (95,w-55):
         d.rectangle([x-24,64,x+24,72],fill=(60,60,64,255));d.ellipse([x-30,66,x-6,92],fill=(245,245,245,255),outline=(20,20,20,255),width=5);d.ellipse([x+6,66,x+30,92],fill=(245,245,245,255),outline=(20,20,20,255),width=5)
     return im
-PANEL=logo_panel();BOARD=Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'board3d_logo.png')).convert('RGBA')  # the game's 3D skateboard
+def sign_panel(w=1000):
+    src=Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'sign_src.png')).convert('RGBA')
+    sg=src.resize((w,round(src.size[1]*w/src.size[0])),Image.LANCZOS)
+    im=Image.new('RGBA',(w+60,sg.size[1]+60),(0,0,0,0));sh=Image.new('RGBA',im.size,(0,0,0,0));sh.paste(Image.new('RGBA',sg.size,(90,50,0,170)),(34,42),sg.split()[3]);sh=sh.filter(ImageFilter.GaussianBlur(10));im.alpha_composite(sh);im.alpha_composite(sg,(30,30))
+    return im
+PANEL=sign_panel();BOARD=Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'board3d_logo.png')).convert('RGBA')  # the game's 3D skateboard
 HW=word_img('HIGHWAY',128,4);SK=word_img('SKATERS',100,14)
 HWs=shadowed(HW,(0,8));SKs=shadowed(SK,(0,7))
 WI={'YELLOW':shadowed(word_img('YELLOW',150)),'BALLOON':shadowed(word_img('BALLOON',150)),'STUDIOS':shadowed(word_img('STUDIOS',150)),'PRESENTS':shadowed(word_img('PRESENTS',54,22))}
@@ -40,9 +45,10 @@ def logo_frame(fr,song,base=1.0,cx=W/2,cy=H/2-10):
         s=pop(song-T_LOGO) or 1;sk=10*math.sin((song-T_LOGO)*80)*max(0,1-(song-T_LOGO)/.25)
         place(layer,PANEL,cx,cy,s*base,sk)
         bx=cx+40-max(0,1-(song-T_LOGO)/.3)**2*900
-        place(layer,BOARD,bx,cy+250*base,base)
-    s1=pop(song-T_HW) or 1;place(layer,HWs if song<T_LOGO else HW.copy(),cx,cy-62*base,s1*base)
-    if song>=T_SK:s2=pop(song-T_SK) or 1;place(layer,SKs if song<T_LOGO else SK.copy(),cx,cy+78*base,s2*base)
+        place(layer,BOARD,bx,cy+238*base,base)
+    if song<T_LOGO:  # the words pop in on the trumpets; from the slam on, the sign artwork carries the text
+        s1=pop(song-T_HW) or 1;place(layer,HWs,cx,cy-62*base,s1*base)
+        if song>=T_SK:s2=pop(song-T_SK) or 1;place(layer,SKs,cx,cy+78*base,s2*base)
     layer=layer.rotate(tilt*(1 if song>=T_LOGO else .4),resample=Image.BICUBIC,center=(cx,cy))
     fr.alpha_composite(layer)
 if __name__=='__main__':

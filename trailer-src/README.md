@@ -28,6 +28,7 @@ The finished video is copied straight into `apps/assets/`. Commit and push to pu
 | Rolling-skate sound level | `build.sh` (`volume=0.4`) |
 | Music | `oepie.mp3`, starts at 9 s |
 | The 3D board under the logo | `board3d_logo.png` (re-render with `node h/brender.js`) |
+| The sign artwork | `sign_src.png` (also used in the game menu as `apps/assets/highway-skaters-sign.webp`) |
 
 Shot names: A01–A12 = opening race, B01/B02 = MAX / ZOË stills, C02–C06 = tube, tunnel of fire,
 chicken, haunted hotel, C07–C10 = Bones, Frankenstein, Roffa Rider, Jester Girl, C11–C16 = the
