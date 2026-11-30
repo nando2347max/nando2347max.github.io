@@ -1417,7 +1417,7 @@ function stripMesh(geo,map,c,o){var m=new THREE.Mesh(geo,glow(c,o,map));m.matrix
 var DK=add(new THREE.Mesh(new THREE.PlaneGeometry(4,4),new THREE.MeshBasicMaterial({color:0x0E020B,transparent:true,opacity:0,depthTest:false,depthWrite:false,fog:false})),900);
 var HZ=add(new THREE.Mesh(new THREE.PlaneGeometry(4,4),glow(0xFF3FA4,0)),999);HZ.material.depthTest=false;
 /* moving coloured lights that really light the road, the buildings and you: fixed count, off when disco is off (no shader rebuilds) */
-/* (they only exist while disco is on: switched-off lights still made every surface more expensive to draw) */var PL=[];for(var i=0;i<(PHONE?2:4);i++){var p=new THREE.PointLight(COLS[i],0,32,1);p.userData.skKey='disco';p.visible=false;S.add(p);PL.push(p)}
+/* (they only exist while disco is on: switched-off lights still made every surface more expensive to draw) *//* phones: no extra real lights (turning lights on/off recompiles every material in the level: big memory spikes = crashes, worst in zombie town) */var PL=[];for(var i=0;i<(PHONE?0:4);i++){var p=new THREE.PointLight(COLS[i],0,32,1);p.userData.skKey='disco';p.visible=false;S.add(p);PL.push(p)}
 /* 1. soft light beams from the sky that land as pools of light: on the road and on the building walls */
 var PO=[];for(i=0;i<(PHONE?7:12);i++){var wall=i%3===2,po=add(new THREE.Mesh(new THREE.PlaneGeometry(1,1),glow(COLS[i%COLS.length],.7,SOFT)));po.material.depthTest=true;po.material.polygonOffset=true;po.material.polygonOffsetFactor=-3;
  var bm=stripMesh(TAPER,BEAMT,COLS[i%COLS.length],.2),gl2=stripMesh(TAPER,BEAMT,COLS[i%COLS.length],.08);po.userData={i:i,wall:wall,side:i%2?1:-1,z0:-4-i*(PHONE?8:5),r:3.5+Math.random()*2.5,beam:bm,glow:gl2,x:0,tx:0,z:0,tz:0};PO.push(po)}
@@ -1427,7 +1427,7 @@ var RIGS=[];[[-1,9],[1,9],[0,20]].forEach(function(r,ri){var n=PHONE?5:8,rig={si
 var GB=[];for(i=0;i<(PHONE?5:8);i++){var g=add(new THREE.Mesh(new THREE.PlaneGeometry(2.4,2.4),glow(0xFF4FB0,.4,HT)));g.material.depthTest=true;g.userData={ph:Math.random()*6.28,z:-4-i*6,sp:.6+Math.random()*.8};GB.push(g)}
 var SH=[];[[-38,16,-90,14],[38,18,-95,14],[0,30,-150,22],[-70,10,-150,12],[70,12,-150,12]].forEach(function(q,qi){var h=add(new THREE.Mesh(new THREE.PlaneGeometry(1,1),glow(0xFF3FA4,.7,HT)));h.userData={x:q[0],y:q[1],z:q[2],s:q[3],ph:qi};SH.push(h)});
 /* 4. shiny pink hearts on the road: they show a real mirror image (you, the lights, the buildings) + a soft glow around them */
-var MW=PHONE?256:512,MRT=new THREE.WebGLRenderTarget(MW,MW,{depthBuffer:true}),MC=new THREE.PerspectiveCamera(),TM=new THREE.Matrix4(),mirN=0;
+var MW=PHONE?16:512,MRT=new THREE.WebGLRenderTarget(MW,MW,{depthBuffer:true}),MC=new THREE.PerspectiveCamera(),TM=new THREE.Matrix4(),mirN=0;
 var RHM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,
  uniforms:{tM:{value:MRT.texture},tMat:{value:TM},col:{value:new THREE.Color(0xFF3FA4)},kick:{value:0},op:{value:0}},
  vertexShader:'uniform mat4 tMat;varying vec4 vP;varying vec2 vL;void main(){vec4 w=modelMatrix*vec4(position,1.0);vP=tMat*w;vL=position.xy;gl_Position=projectionMatrix*viewMatrix*w;}',
@@ -1437,14 +1437,14 @@ for(i=0;i<RHN;i++){var m=new THREE.Mesh(HG,RHM);m.matrixAutoUpdate=false;m.frust
 function placeHeart(m,d){var u=m.userData;u.d=d;u.x=LX[Math.floor(Math.random()*3)]+(Math.random()-.5)*1.4;u.s=.45+Math.random()*.55;u.r=(Math.random()-.5)*.8}
 /* the mirror: a hidden helper renders the scene from below the road (mirrored camera) just before the hearts draw */
 var MIR=new THREE.Mesh(new THREE.PlaneGeometry(.01,.01),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false}));MIR.renderOrder=-100;MIR.frustumCulled=false;MIR.userData.skKey='disco';G.add(MIR);var inMir=0;
-MIR.onBeforeRender=function(rr,sc,cam){if(inMir||D.k<.02||!RH.length)return;if(PHONE&&(mirN++&1))return;inMir=1;try{
+MIR.onBeforeRender=function(rr,sc,cam){if(inMir||D.k<.02||!RH.length)return;/* phones: no second full render for the mirror (memory) */if(PHONE)return;inMir=1;try{
   var py=yr(0)+.035;MC.copy(cam);MC.position.y=2*py-cam.position.y;var f=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(cam.quaternion);f.y=-f.y;up.y=-up.y;
   MC.up.copy(up);MC.lookAt(MC.position.clone().add(f));MC.updateMatrixWorld();MC.projectionMatrix.copy(cam.projectionMatrix);
   TM.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);TM.multiply(MC.projectionMatrix);TM.multiply(MC.matrixWorldInverse);
   var vis=G.visible,pr=rr.getRenderTarget(),bg=sc.background,fog=sc.fog;G.visible=false;rr.setRenderTarget(MRT);rr.clear();rr.render(sc,MC);rr.setRenderTarget(pr);G.visible=vis}catch(e){window.__hsC&&__hsC(e)}inMir=0};
 /* 5. the sky: Milkdrop "Zylot - Paint Spill" (same visualizer as Nandamp), behind the mountains, loaded the first time disco starts */
 var MD={st:0,cv:null,viz:null,tex:null,mesh:null};window.__discoSky=MD;
-function mdLoad(){if(MD.st)return;MD.st=1;function js(u,cb){var s=document.createElement('script');s.src=u;s.onload=cb;s.onerror=function(){MD.st=-1};document.head.appendChild(s)}
+function mdLoad(){if(MD.st)return;/* phones: no Milkdrop (it needs a second WebGL context on top of the game: too much for phone memory) */if(PHONE){MD.st=-1;return}MD.st=1;function js(u,cb){var s=document.createElement('script');s.src=u;s.onload=cb;s.onerror=function(){MD.st=-1};document.head.appendChild(s)}
  js('/apps/nandamp3d/butterchurn.min.js',function(){js('/apps/assets/hs/milkdrop-paint-spill.js',function(){var PS=window.HS_PAINTSPILL;try{var BC=window.butterchurn&&(window.butterchurn.default||window.butterchurn),P={preset:PS};if(!BC||!PS){MD.st=-1;return}
   var A=musCtx(),W=PHONE?320:640,H=PHONE?160:320;MD.cv=document.createElement('canvas');MD.cv.width=W;MD.cv.height=H;MD.viz=BC.createVisualizer(A,MD.cv,{width:W,height:H,pixelRatio:1,textureRatio:1});
   if(window.__mflt)MD.viz.connectAudio(window.__mflt);var clone=function(o){return Array.isArray(o)?o.map(clone):(o&&typeof o==='object')?Object.keys(o).reduce(function(r,k2){r[k2]=clone(o[k2]);return r},{}):o};MD.viz.loadPreset(clone(P.preset),0);MD.tex=new THREE.CanvasTexture(MD.cv);
@@ -1459,7 +1459,7 @@ function listen(){var au=M.au,ct=(au&&!au.paused&&/hs-song5/.test(au.src||''))?a
 function wantOn(){if(window.__discoForce)return true;var au=M.au;return !!(au&&!au.paused&&/hs-song5/.test(au.src||'')&&st&&st.go&&!st.over)}
 var save={};
 S.onBeforeRender=function(rr,ss,cc){if(inMir)return;var CC=cc||cam,now=performance.now(),dt=Math.min(.1,(now-D.last)/1000);D.last=now;D.dt=dt;D.t+=dt;
- var on=wantOn();D.k+=((on?1:0)-D.k)*Math.min(1,dt*2.2);if(D.k<.004&&!on){D.k=0;if(G.visible){G.visible=false;PL.forEach(function(p){p.intensity=0;p.visible=false})}return}if(!PL[0].visible)PL.forEach(function(p){p.visible=true});
+ var on=wantOn();D.k+=((on?1:0)-D.k)*Math.min(1,dt*2.2);if(D.k<.004&&!on){D.k=0;if(G.visible){G.visible=false;PL.forEach(function(p){p.intensity=0;p.visible=false})}return}if(PL.length&&!PL[0].visible)PL.forEach(function(p){p.visible=true});
  if(on)mdLoad();/* in the water tunnel and the forest of fire: no disco lights there, only a pinkish glow */var gw=false;try{var phG=phase(st.dist||0);gw=!!(st.tube||phG.tube||phG.fire||st.fly)}catch(e){}D.gm=(D.gm||0)+((gw?1:0)-(D.gm||0))*Math.min(1,dt*3);var gm=D.gm,kG=D.k,k=D.k*(1-gm),t=D.t;G.visible=true;listen();var kk=D.kick,lv=D.lvl,hue=D.hue;
  /* dark: the normal light almost off (a dim pink glow remains), the disco lights do the lighting */
  save.hl=HL?HL.intensity:0;save.hc=HL?HL.color.getHex():0;save.hg=HL?HL.groundColor.getHex():0;save.dl=dl.intensity;save.fc=S.fog?S.fog.color.getHex():0;save.bg=S.background;
