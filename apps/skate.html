@@ -1315,104 +1315,119 @@ R.setPixelRatio(Math.min(1.5,devicePixelRatio||1));R.setSize(innerWidth,innerHei
 var S=new THREE.Scene();skHookScene(S);S.background=new THREE.Color(0x1C2446);S.fog=new THREE.Fog(0x2B3060,40,200);(function(){var g=document.createElement('canvas');g.width=4;g.height=256;var x=g.getContext('2d'),gr=x.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#0B1030');gr.addColorStop(.55,'#2B3466');gr.addColorStop(.8,'#B5527A');gr.addColorStop(1,'#F6A35B');x.fillStyle=gr;x.fillRect(0,0,4,256);var t=new THREE.CanvasTexture(g);S.background=t})();
 var cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,420);(function(){function f(){R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',f)})();cam.position.set(0,4.4,9);cam.lookAt(0,1,-4);
 S.add(new THREE.HemisphereLight(0xAFC0FF,0x3A3050,.75));var dl=new THREE.DirectionalLight(0xFFC59A,.7);dl.position.set(3,8,5);S.add(dl);
-/* ===== DISCO MODE: while song 5 (music/hs-song5.mp3) plays during a run, the whole game becomes a light show =====
-   darker world (not pitch dark), moving coloured lights, soft light pools with beams, laser fans, a mirror ball, heart silhouettes in the sky,
-   pink heart gobos sweeping the road and shiny pink hearts on the road itself. Everything pulses to the music.
-   Fades in/out over ~1 s. window.__discoForce=1 forces it on (for testing). */
+/* ===== DISCO MODE (v2): while song 5 (music/hs-song5.mp3) plays during a run, the game becomes a light show =====
+   Everything is locked to the song's own beat grid (134.08 BPM, first beat at 0.405 s), read from the song's playback
+   position, so it is in sync on every device. Dark world lit by moving coloured lights; soft glowing light beams from the
+   sky that land as pools on the road and on the buildings; soft glowing laser fans; shiny pink hearts on the road that
+   really reflect you and the lights (a mirror image is rendered for them); the sky is the Milkdrop visualizer
+   "Da Vinci's Balloon" reacting to the music. Fades in/out over ~1 s. window.__discoForce=1 forces it on (testing). */
 (function(){
-var D={k:0,t:0,last:performance.now(),lvl:0,avg:.2,kick:0,kt:0,an:null,buf:null,beatN:-1,hue:0};window.__disco=D;
+var BEAT=0.44749,OFF=0.405,BAR0=1.300;
+var D={k:0,t:0,last:performance.now(),hue:0,bi:-1,bar:-1,lvl:.5,an:null,buf:null,kick:0};window.__disco=D;
 var PHONE=(navigator.maxTouchPoints||0)>0;
 var G=new THREE.Group();G.userData.skKey='disco';G.visible=false;S.add(G);
 var HL=null;S.children.forEach(function(o){if(o.isHemisphereLight)HL=o});
-var COLS=[0xFF2D95,0x00E5FF,0xB14DFF,0xFFE14D,0x39FF88,0xFF6A00],TMP=new THREE.Color();
-function add(m){m.userData.skKey='disco';m.frustumCulled=false;G.add(m);return m}
-function glow(c,o){return new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o==null?1:o,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,side:THREE.DoubleSide})}
-/* moving coloured lights over the road: fixed count, intensity 0 when off, so turning disco on never recompiles shaders */
-var PL=[];for(var i=0;i<(PHONE?2:4);i++){var p=new THREE.PointLight(COLS[i],0,42,1.2);p.userData.skKey='disco';S.add(p);PL.push(p)}
-/* heart shape */
-function heartShape(s){var h=new THREE.Shape();h.moveTo(0,-.9*s);h.bezierCurveTo(.15*s,-.7*s,1*s,-.25*s,1*s,.25*s);h.bezierCurveTo(1*s,.75*s,.35*s,.95*s,0,.5*s);h.bezierCurveTo(-.35*s,.95*s,-1*s,.75*s,-1*s,.25*s);h.bezierCurveTo(-1*s,-.25*s,-.15*s,-.7*s,0,-.9*s);return h}
-var HG=new THREE.ShapeGeometry(heartShape(1),24);
+var COLS=[0xFF2D95,0x00E5FF,0xB14DFF,0xFFE14D,0x39FF88,0xFF6A00],TMP=new THREE.Color(),V1=new THREE.Vector3(),V2=new THREE.Vector3(),V3=new THREE.Vector3(),V4=new THREE.Vector3();
+function add(m,ro){m.userData.skKey='disco';m.frustumCulled=false;m.renderOrder=ro==null?950:ro;G.add(m);return m}
+function glow(c,o,map){var m=new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o==null?1:o,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,side:THREE.DoubleSide});if(map)m.map=map;return m}
 function canvasTex(w,h,draw){var c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);return new THREE.CanvasTexture(c)}
-/* soft heart for gobos and sky silhouettes */
-var HT=canvasTex(128,128,function(x,w){x.translate(64,70);x.scale(52,-52);x.beginPath();x.moveTo(0,-.9);x.bezierCurveTo(.15,-.7,1,-.25,1,.25);x.bezierCurveTo(1,.75,.35,.95,0,.5);x.bezierCurveTo(-.35,.95,-1,.75,-1,.25);x.bezierCurveTo(-1,-.25,-.15,-.7,0,-.9);x.closePath();x.shadowColor='#fff';x.shadowBlur=10;x.fillStyle='#fff';x.fill()});
-var NIGHT=new THREE.Color(0x040208);
-/* (old flat disco sky, unused) */
-var SKY=canvasTex(4,256,function(x){var g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#05020D');g.addColorStop(.55,'#1A0730');g.addColorStop(.82,'#4A0E4E');g.addColorStop(1,'#8A1F6A');x.fillStyle=g;x.fillRect(0,0,4,256)});
-/* 1. shiny pink hearts lying on the road */
-var RH=[],RHM=new THREE.MeshPhongMaterial({color:0xFF3FA4,emissive:0x5A0430,specular:0xFFFFFF,shininess:180,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,transparent:true,depthWrite:false});
-var RHG=new THREE.Group();RHG.userData.skKey='disco';G.add(RHG);
-var RHN=PHONE?40:80,SPAN=130;for(i=0;i<RHN;i++){var m=new THREE.Mesh(HG,RHM);m.matrixAutoUpdate=false;m.frustumCulled=false;m.userData={d:0,x:0,s:1};RHG.add(m);RH.push(m)}
-function placeHeart(m,d){m.userData.d=d;m.userData.x=LX[Math.floor(Math.random()*3)]+(Math.random()-.5)*1.4;m.userData.s=.45+Math.random()*.55;m.userData.r=(Math.random()-.5)*.8}
-/* 2. heart gobos: soft pink heart light spots sliding over the road */
-var GB=[];for(i=0;i<(PHONE?6:10);i++){var g=add(new THREE.Mesh(new THREE.PlaneGeometry(2.4,2.4),glow(0xFF4FB0,.55)));g.material.map=HT;g.material.depthTest=true;g.userData={ph:Math.random()*6.28,z:-4-i*5,sp:.6+Math.random()*.8};GB.push(g)}
-/* 3. laser fans from two rigs left and right ahead, plus one in the sky */
-var LG=new THREE.CylinderGeometry(.035,.035,1,6,1,true);LG.translate(0,.5,0);
-var RIGS=[];[[-1,9],[1,9],[0,22]].forEach(function(r,ri){var rig=add(new THREE.Group());rig.userData={side:r[0],h:r[1]};var n=PHONE?5:8;for(var j=0;j<n;j++){var b=new THREE.Mesh(LG,glow(COLS[(j+ri)%COLS.length],.85));b.scale.set(1,140,1);b.userData={j:j,n:n};b.frustumCulled=false;rig.add(b)}RIGS.push(rig)});
-/* 4. mirror ball high above the road */
-var MB=add(new THREE.Mesh(new THREE.IcosahedronGeometry(2.2,2),new THREE.MeshPhongMaterial({color:0xD8D8E8,emissive:0x222233,specular:0xFFFFFF,shininess:250,flatShading:true})));
-/* 5. soft disco lights: big feathered pools of coloured light sweeping over the road and pavements, each with a soft beam coming down from above */
-var SOFT=canvasTex(128,128,function(x){var g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.3,'rgba(255,255,255,.75)');g.addColorStop(.65,'rgba(255,255,255,.25)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128)});
-var BEAMT=canvasTex(64,128,function(x){for(var yy=0;yy<128;yy++){var a=.15+.85*yy/127;var g=x.createLinearGradient(0,0,64,0);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.5,'rgba(255,255,255,'+a+')');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,yy,64,1)}});
-var BG=new THREE.BufferGeometry();BG.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-.12,0,0,.12,0,0,-1,1,0,1,1,0]),3));BG.setAttribute('uv',new THREE.BufferAttribute(new Float32Array([.38,0,.62,0,0,1,1,1]),2));BG.setIndex([0,2,1,1,2,3]);
-var PO=[];for(i=0;i<(PHONE?6:10);i++){var po=add(new THREE.Mesh(new THREE.PlaneGeometry(1,1),glow(COLS[i%COLS.length],.6)));po.material.map=SOFT;po.material.depthTest=true;po.material.polygonOffset=true;po.material.polygonOffsetFactor=-3;
- var bm=new THREE.Mesh(BG,glow(COLS[i%COLS.length],.18));bm.material.map=BEAMT;bm.matrixAutoUpdate=false;bm.frustumCulled=false;bm.userData.skKey='disco';G.add(bm);po.userData={i:i,ph:Math.random()*6.28,sp:.35+Math.random()*.5,z0:-4-i*(PHONE?9:6),r:4+Math.random()*3,beam:bm};PO.push(po)}
-var V1=new THREE.Vector3(),V2=new THREE.Vector3(),V3=new THREE.Vector3(),V4=new THREE.Vector3();
-/* pink haze in front of the camera */
-var HZ=add(new THREE.Mesh(new THREE.PlaneGeometry(4,4),glow(0xFF3FA4,0)));HZ.material.depthTest=false;HZ.renderOrder=999;
-/* darkening layer: drawn over the world (also over self-lit buildings and signs) but under all disco lights, so the lights do the lighting */
-var DK=add(new THREE.Mesh(new THREE.PlaneGeometry(4,4),new THREE.MeshBasicMaterial({color:0x12030E,transparent:true,opacity:0,depthTest:false,depthWrite:false,fog:false})));DK.renderOrder=900;
-/* 6. big glowing heart silhouettes in the sky */
-var SH=[];[[-38,16,-90,14],[38,18,-95,14],[0,30,-150,22],[-70,10,-150,12],[70,12,-150,12]].forEach(function(q,qi){var h=add(new THREE.Mesh(new THREE.PlaneGeometry(1,1),glow(0xFF3FA4,.7)));h.material.map=HT;h.userData={x:q[0],y:q[1],z:q[2],s:q[3],ph:qi*1.3};SH.push(h)});
-/* the music: bass level from the music filter node; a steady 143.5 bpm clock if the browser does not allow that */
-function listen(){if(!D.an&&window.__mflt&&window.__cineAC){try{D.an=window.__cineAC.createAnalyser();D.an.fftSize=512;D.an.smoothingTimeConstant=.5;window.__mflt.connect(D.an);D.buf=new Uint8Array(D.an.frequencyBinCount)}catch(e){D.an=0}}
- var lv=0;if(D.an){D.an.getByteFrequencyData(D.buf);for(var b=1;b<6;b++)lv+=D.buf[b];lv/=5*255}
- var au=M.au,ct=au?au.currentTime:D.t,kick=0;
- if(lv>.02){D.avg+=(lv-D.avg)*.04;if(lv>D.avg*1.18&&lv>.3&&D.t-D.kt>.24)kick=1;D.lvl=lv}
- else{var n=Math.floor(ct/.418);if(n!==D.beatN){D.beatN=n;kick=1}D.lvl=.45+.4*Math.max(0,1-((ct/.418)%1)*2.5)}
- if(kick){D.kt=D.t;D.kick=1;D.hue=(D.hue+1)%COLS.length;D.bc=(D.bc||0)+1;if(D.bc%4===0)D.bar=(D.bar||0)+1}else D.kick=Math.max(0,D.kick-D.dt*5)}
+/* soft textures: radial pool, soft beam (soft sides, fading at the top), soft line (gaussian across), soft heart */
+var SOFT=canvasTex(128,128,function(x){var g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.25,'rgba(255,255,255,.8)');g.addColorStop(.55,'rgba(255,255,255,.3)');g.addColorStop(.8,'rgba(255,255,255,.08)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128)});
+var BEAMT=canvasTex(64,128,function(x){var d=x.createImageData(64,128);for(var y=0;y<128;y++)for(var X=0;X<64;X++){var u=(X-31.5)/32,a=Math.exp(-u*u*5)*(.1+.9*Math.pow(y/127,1.4));var o=(y*64+X)*4;d.data[o]=d.data[o+1]=d.data[o+2]=255;d.data[o+3]=Math.round(a*255)}x.putImageData(d,0,0)});
+var LINE=canvasTex(64,4,function(x){var d=x.createImageData(64,4);for(var y=0;y<4;y++)for(var X=0;X<64;X++){var u=(X-31.5)/32,a=Math.exp(-u*u*14)+.35*Math.exp(-u*u*2.5);var o=(y*64+X)*4;d.data[o]=d.data[o+1]=d.data[o+2]=255;d.data[o+3]=Math.round(Math.min(1,a)*255)}x.putImageData(d,0,0)});
+function heartPath(x){x.beginPath();x.moveTo(0,-.9);x.bezierCurveTo(.15,-.7,1,-.25,1,.25);x.bezierCurveTo(1,.75,.35,.95,0,.5);x.bezierCurveTo(-.35,.95,-1,.75,-1,.25);x.bezierCurveTo(-1,-.25,-.15,-.7,0,-.9);x.closePath()}
+var HT=canvasTex(128,128,function(x){x.translate(64,70);x.scale(40,-40);heartPath(x);x.shadowColor='#fff';x.shadowBlur=22;x.fillStyle='#fff';x.fill();x.fill()});
+var HG=(function(){var h=new THREE.Shape();h.moveTo(0,-.9);h.bezierCurveTo(.15,-.7,1,-.25,1,.25);h.bezierCurveTo(1,.75,.35,.95,0,.5);h.bezierCurveTo(-.35,.95,-1,.75,-1,.25);h.bezierCurveTo(-1,-.25,-.15,-.7,0,-.9);return new THREE.ShapeGeometry(h,24)})();
+/* camera-facing soft strip from A to B (for beams and lasers): geometry is a unit strip along +y, x across */
+var STRIP=new THREE.BufferGeometry();STRIP.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-.5,0,0,.5,0,0,-.5,1,0,.5,1,0]),3));STRIP.setAttribute('uv',new THREE.BufferAttribute(new Float32Array([0,0,1,0,0,1,1,1]),2));STRIP.setIndex([0,2,1,1,2,3]);
+var TAPER=new THREE.BufferGeometry();TAPER.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-.1,0,0,.1,0,0,-1,1,0,1,1,0]),3));TAPER.setAttribute('uv',new THREE.BufferAttribute(new Float32Array([.45,0,.55,0,0,1,1,1]),2));TAPER.setIndex([0,2,1,1,2,3]);
+function strip(m,A,B,w0,cam){V2.copy(B).sub(A);var L=V2.length();V2.normalize();V3.copy(cam.position).sub(A);V4.crossVectors(V2,V3).normalize();V3.crossVectors(V4,V2);m.matrix.makeBasis(V4.multiplyScalar(w0),V2.multiplyScalar(L),V3);m.matrix.setPosition(A);m.matrixWorldNeedsUpdate=true}
+function stripMesh(geo,map,c,o){var m=new THREE.Mesh(geo,glow(c,o,map));m.matrixAutoUpdate=false;return add(m)}
+/* darkening layer over the world (also self-lit buildings) but under every disco light */
+var DK=add(new THREE.Mesh(new THREE.PlaneGeometry(4,4),new THREE.MeshBasicMaterial({color:0x0E020B,transparent:true,opacity:0,depthTest:false,depthWrite:false,fog:false})),900);
+var HZ=add(new THREE.Mesh(new THREE.PlaneGeometry(4,4),glow(0xFF3FA4,0)),999);HZ.material.depthTest=false;
+/* moving coloured lights that really light the road, the buildings and you: fixed count, off when disco is off (no shader rebuilds) */
+var PL=[];for(var i=0;i<(PHONE?2:4);i++){var p=new THREE.PointLight(COLS[i],0,32,1);p.userData.skKey='disco';S.add(p);PL.push(p)}
+/* 1. soft light beams from the sky that land as pools of light: on the road and on the building walls */
+var PO=[];for(i=0;i<(PHONE?7:12);i++){var wall=i%3===2,po=add(new THREE.Mesh(new THREE.PlaneGeometry(1,1),glow(COLS[i%COLS.length],.7,SOFT)));po.material.depthTest=true;po.material.polygonOffset=true;po.material.polygonOffsetFactor=-3;
+ var bm=stripMesh(TAPER,BEAMT,COLS[i%COLS.length],.2),gl2=stripMesh(TAPER,BEAMT,COLS[i%COLS.length],.08);po.userData={i:i,wall:wall,side:i%2?1:-1,z0:-4-i*(PHONE?8:5),r:3.5+Math.random()*2.5,beam:bm,glow:gl2,x:0,tx:0,z:0,tz:0};PO.push(po)}
+/* 2. laser fans: soft glowing lines (a sharp core with a wide soft glow) */
+var RIGS=[];[[-1,9],[1,9],[0,20]].forEach(function(r,ri){var n=PHONE?5:8,rig={side:r[0],h:r[1],L:[]};for(var j=0;j<n;j++){rig.L.push({core:stripMesh(STRIP,LINE,COLS[(j+ri)%6],.9),halo:stripMesh(STRIP,SOFT,COLS[(j+ri)%6],.18),j:j,n:n})}RIGS.push(rig)});
+/* 3. pink heart light spots sliding over the road, and big soft hearts in the sky */
+var GB=[];for(i=0;i<(PHONE?5:8);i++){var g=add(new THREE.Mesh(new THREE.PlaneGeometry(2.4,2.4),glow(0xFF4FB0,.4,HT)));g.material.depthTest=true;g.userData={ph:Math.random()*6.28,z:-4-i*6,sp:.6+Math.random()*.8};GB.push(g)}
+var SH=[];[[-38,16,-90,14],[38,18,-95,14],[0,30,-150,22],[-70,10,-150,12],[70,12,-150,12]].forEach(function(q,qi){var h=add(new THREE.Mesh(new THREE.PlaneGeometry(1,1),glow(0xFF3FA4,.7,HT)));h.userData={x:q[0],y:q[1],z:q[2],s:q[3],ph:qi};SH.push(h)});
+/* 4. shiny pink hearts on the road: they show a real mirror image (you, the lights, the buildings) + a soft glow around them */
+var MW=PHONE?256:512,MRT=new THREE.WebGLRenderTarget(MW,MW,{depthBuffer:true}),MC=new THREE.PerspectiveCamera(),TM=new THREE.Matrix4(),mirN=0;
+var RHM=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,
+ uniforms:{tM:{value:MRT.texture},tMat:{value:TM},col:{value:new THREE.Color(0xFF3FA4)},kick:{value:0},op:{value:0}},
+ vertexShader:'uniform mat4 tMat;varying vec4 vP;varying vec2 vL;void main(){vec4 w=modelMatrix*vec4(position,1.0);vP=tMat*w;vL=position.xy;gl_Position=projectionMatrix*viewMatrix*w;}',
+ fragmentShader:'uniform sampler2D tM;uniform vec3 col;uniform float kick,op;varying vec4 vP;varying vec2 vL;void main(){vec3 r=texture2DProj(tM,vP).rgb;float e=smoothstep(0.55,1.0,length(vL*vec2(1.0,1.15)));vec3 c=mix(col*0.55,r*1.6+col*0.35,0.72)+col*(0.25+kick*0.9)*e+col*kick*0.25;gl_FragColor=vec4(c,op);}'});
+var HAG=new THREE.PlaneGeometry(2.9,2.9),HAM=glow(0xFF3FA4,.35,HT);var RH=[],RHG=new THREE.Group();RHG.userData.skKey='disco';G.add(RHG);var RHN=PHONE?36:70,SPAN=130;
+for(i=0;i<RHN;i++){var m=new THREE.Mesh(HG,RHM);m.matrixAutoUpdate=false;m.frustumCulled=false;m.renderOrder=951;var ha=new THREE.Mesh(HAG,HAM);ha.matrixAutoUpdate=false;ha.frustumCulled=false;ha.renderOrder=950;m.userData={d:0,x:0,s:1,ha:ha};RHG.add(ha);RHG.add(m);RH.push(m)}
+function placeHeart(m,d){var u=m.userData;u.d=d;u.x=LX[Math.floor(Math.random()*3)]+(Math.random()-.5)*1.4;u.s=.45+Math.random()*.55;u.r=(Math.random()-.5)*.8}
+/* the mirror: a hidden helper renders the scene from below the road (mirrored camera) just before the hearts draw */
+var MIR=new THREE.Mesh(new THREE.PlaneGeometry(.01,.01),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,depthTest:false}));MIR.renderOrder=-100;MIR.frustumCulled=false;MIR.userData.skKey='disco';G.add(MIR);var inMir=0;
+MIR.onBeforeRender=function(rr,sc,cam){if(inMir||D.k<.02||!RH.length)return;if(PHONE&&(mirN++&1))return;inMir=1;try{
+  var py=yr(0)+.035;MC.copy(cam);MC.position.y=2*py-cam.position.y;var f=new THREE.Vector3(0,0,-1).applyQuaternion(cam.quaternion),up=new THREE.Vector3(0,1,0).applyQuaternion(cam.quaternion);f.y=-f.y;up.y=-up.y;
+  MC.up.copy(up);MC.lookAt(MC.position.clone().add(f));MC.updateMatrixWorld();MC.projectionMatrix.copy(cam.projectionMatrix);
+  TM.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);TM.multiply(MC.projectionMatrix);TM.multiply(MC.matrixWorldInverse);
+  var vis=G.visible,pr=rr.getRenderTarget(),bg=sc.background,fog=sc.fog;G.visible=false;rr.setRenderTarget(MRT);rr.clear();rr.render(sc,MC);rr.setRenderTarget(pr);G.visible=vis}catch(e){window.__hsC&&__hsC(e)}inMir=0};
+/* 5. the sky: Milkdrop "Da Vinci's Balloon" (the same visualizer as Nandamp), loaded the first time disco starts */
+var MD={st:0,cv:null,viz:null,tex:null,mesh:null};window.__discoSky=MD;
+function mdLoad(){if(MD.st)return;MD.st=1;function js(u,cb){var s=document.createElement('script');s.src=u;s.onload=cb;s.onerror=function(){MD.st=-1};document.head.appendChild(s)}
+ js('/apps/nandamp3d/butterchurn.min.js',function(){js('/apps/nandamp3d/presets.js',function(){try{var BC=window.butterchurn&&(window.butterchurn.default||window.butterchurn),P=window.NAND_PRESETS&&window.NAND_PRESETS.davinci;if(!BC||!P){MD.st=-1;return}
+  var A=musCtx(),W=PHONE?320:640,H=PHONE?160:320;MD.cv=document.createElement('canvas');MD.cv.width=W;MD.cv.height=H;MD.viz=BC.createVisualizer(A,MD.cv,{width:W,height:H,pixelRatio:1,textureRatio:1});
+  if(window.__mflt)MD.viz.connectAudio(window.__mflt);var clone=function(o){return Array.isArray(o)?o.map(clone):(o&&typeof o==='object')?Object.keys(o).reduce(function(r,k2){r[k2]=clone(o[k2]);return r},{}):o};MD.viz.loadPreset(clone(P.preset),0);MD.tex=new THREE.CanvasTexture(MD.cv);
+  MD.mesh=add(new THREE.Mesh(new THREE.SphereGeometry(230,40,20),new THREE.MeshBasicMaterial({map:MD.tex,side:THREE.BackSide,fog:false,depthWrite:false,transparent:true,opacity:0})),905);MD.st=2}catch(e){MD.st=-1;window.__hsC&&__hsC(e)}})})}
+var NIGHT=new THREE.Color(0x030106);
+/* the beat: from the song's playback position (works everywhere); the analyser only adds loudness when it is available */
+function listen(){var au=M.au,ct=(au&&!au.paused&&/hs-song5/.test(au.src||''))?au.currentTime:D.t;
+ var bf=(ct-OFF)/BEAT,bi=Math.floor(bf),bp=bf-bi;if(bi!==D.bi){D.bi=bi;D.hue=(D.hue+1)%COLS.length}D.bp=bp;D.kick=Math.exp(-bp*4.5);
+ var bar=Math.floor((ct-BAR0)/(BEAT*4));if(bar!==D.bar){D.bar=bar;D.newBar=1}else D.newBar=0;D.beat4=((bi%4)+4)%4;
+ if(!D.an&&window.__mflt&&window.__cineAC){try{D.an=window.__cineAC.createAnalyser();D.an.fftSize=256;window.__mflt.connect(D.an);D.buf=new Uint8Array(D.an.frequencyBinCount)}catch(e){D.an=0}}
+ var lv=0;if(D.an){D.an.getByteFrequencyData(D.buf);for(var b=1;b<8;b++)lv+=D.buf[b];lv/=7*255}D.lvl=lv>.03?lv:.55+.25*D.kick}
 function wantOn(){if(window.__discoForce)return true;var au=M.au;return !!(au&&!au.paused&&/hs-song5/.test(au.src||'')&&st&&st.go&&!st.over)}
 var save={};
-G.traverse(function(o){if((o.isMesh||o.isPoints)&&o!==DK&&o!==HZ)o.renderOrder=950});
-S.onBeforeRender=function(rr,ss,cc){var CC=cc||cam,now=performance.now(),dt=Math.min(.1,(now-D.last)/1000);D.last=now;D.dt=dt;D.t+=dt;
+S.onBeforeRender=function(rr,ss,cc){if(inMir)return;var CC=cc||cam,now=performance.now(),dt=Math.min(.1,(now-D.last)/1000);D.last=now;D.dt=dt;D.t+=dt;
  var on=wantOn();D.k+=((on?1:0)-D.k)*Math.min(1,dt*2.2);if(D.k<.004&&!on){D.k=0;if(G.visible){G.visible=false;PL.forEach(function(p){p.intensity=0})}return}
- var k=D.k,t=D.t;G.visible=true;listen();var kk=D.kick,lv=D.lvl;
- /* darker world, not pitch dark; a little flash on each kick */
+ if(on)mdLoad();var k=D.k,t=D.t;G.visible=true;listen();var kk=D.kick,lv=D.lvl,hue=D.hue;
+ /* dark: the normal light almost off (a dim pink glow remains), the disco lights do the lighting */
  save.hl=HL?HL.intensity:0;save.hc=HL?HL.color.getHex():0;save.hg=HL?HL.groundColor.getHex():0;save.dl=dl.intensity;save.fc=S.fog?S.fog.color.getHex():0;save.bg=S.background;
- /* the disco lights do almost all of the lighting: the normal light drops to a dim pink glow (never pitch dark) */
- if(HL){HL.intensity=save.hl*(1-.8*k)+kk*.1*k;HL.color.setHex(save.hc).lerp(TMP.setHex(0xFF6FC0),.75*k);HL.groundColor.setHex(save.hg).lerp(TMP.setHex(0x3A0A30),.8*k)}dl.intensity=save.dl*(1-.93*k);
- if(S.fog){TMP.setHex(save.fc).lerp(TMP.clone().setHex(0x2A0A2E),k);S.fog.color.copy(TMP)}
- /* street lamps flicker, a bit pink */
- save.lamps=[];try{lp.forEach(function(LG,i){var h=LG.children[2];if(!h||!h.material||!h.material.color)return;save.lamps.push([h.material,h.material.color.getHex()]);var u=LG.userData;if(!u.fk||t>u.fk){u.fk=t+.05+Math.random()*(Math.random()<.25?.12:1.4);u.fv=Math.random()<.3?.08+Math.random()*.25:.75+Math.random()*.35}h.material.color.lerp(TMP.setHex(0xFF8AD0),.45*k).multiplyScalar(1-k+k*u.fv)})}catch(e){window.__hsC&&__hsC(e)}
- /* soft pink haze over everything */
- DK.position.copy(CC.position);DK.quaternion.copy(CC.quaternion);DK.translateZ(-.9);DK.material.opacity=k*(.6-kk*.14);RHM.opacity=Math.min(1,k*1.5);
- HZ.position.copy(CC.position);HZ.quaternion.copy(CC.quaternion);HZ.translateZ(-1);HZ.material.opacity=k*(.07+.05*lv+kk*.04);
- /* sky: the starry skybox, kept very dim, over near-black */
- if(k>.5)S.background=NIGHT;try{if(!SKYS)skyStep(true,0);save.sv=SKYS.visible;save.so=SKYS.material.opacity;SKYS.visible=true;SKYS.position.copy(CC.position);SKYS.material.opacity=Math.max(save.sv?save.so*(1-k):0,.55*k)}catch(e){save.sv=null}
- /* coloured lights circle over the road in front of you */
- PL.forEach(function(p,i){var z=-5-i*7-3*Math.sin(t*.7+i),a=t*(1.3+i*.25)+i*1.6;p.position.set(xr(z)+Math.sin(a)*3.2,yr(z)+2.6+Math.sin(a*1.7)*.8,z);p.color.setHex(COLS[(i+D.hue)%COLS.length]);p.intensity=k*(1.8+2*lv+kk*3.5)});
- /* road hearts: spread over the road ahead, recycled as you pass them */
- var dist=st.dist||0;RH.forEach(function(m,i){var u=m.userData;if(!u.d||u.d<dist-12||u.d>dist+SPAN+20)placeHeart(m,(u.d&&u.d>dist-40&&u.d<dist+SPAN+20)?dist+SPAN+Math.random()*6:dist+Math.random()*SPAN);
-  var z=-(u.d-dist),a=xr(z+1),b=xr(z-1),ya=yr(z+1),yb=yr(z-1),f=new THREE.Vector3(b-a,yb-ya,-2).normalize(),rt=new THREE.Vector3().crossVectors(f,new THREE.Vector3(0,1,0)).normalize(),nm=new THREE.Vector3().crossVectors(rt,f);
-  var c=Math.cos(u.r),sn=Math.sin(u.r),rx=rt.clone().multiplyScalar(c).addScaledVector(f,sn),fy=f.clone().multiplyScalar(c).addScaledVector(rt,-sn),s=u.s*(1+kk*.12);
-  m.matrix.makeBasis(rx.multiplyScalar(s),fy.multiplyScalar(s),nm);m.matrix.setPosition(xr(z)+u.x,yr(z)+.035,z);m.matrixWorldNeedsUpdate=true});
- RHM.emissive.setHex(0x5A0430).multiplyScalar(.6+kk*1.4);
- /* heart gobos sliding around on the road */
- GB.forEach(function(g,i){var u=g.userData,z=-2-((t*u.sp*4-u.z)%60),x=Math.sin(t*u.sp+u.ph)*3.4;g.position.set(xr(z)+x,yr(z)+.06,z);g.rotation.set(-Math.PI/2,0,t*u.sp+u.ph);g.scale.setScalar(.8+.5*Math.sin(t*2+u.ph)+kk*.3);TMP.setHex(i%3?0xFF4FB0:COLS[(i+D.hue)%COLS.length]);g.material.color.copy(TMP);g.material.opacity=k*(.18+.2*lv)});
- /* laser fans sweep to the beat */
- RIGS.forEach(function(rig,ri){var u=rig.userData,z=-55-ri*8;rig.position.set(xr(z)+u.side*14,yr(z)+u.h,z);rig.children.forEach(function(b){var q=b.userData,sp=(q.j/(q.n-1)-.5),sw=Math.sin(t*(ri==2?.9:1.6)+ri*2)*.7;
-  var pat=(D.bar||0)%3;if(ri<2){if(pat===0)b.rotation.set(Math.PI/2*.55+Math.sin(t*1.1+q.j)*.15,0,-u.side*(.6+sp*1.6+sw));else if(pat===1)b.rotation.set(Math.PI/2*.3,0,-u.side*(1+sp*.4)+Math.sin(t*3+q.j)*.5);else b.rotation.set(Math.PI/2*.8+sp,0,-u.side*(.9+sw*.6))}else b.rotation.set(sp*(pat===1?1:2.2)+sw,t*.8,0);
-  b.material.color.setHex(COLS[(q.j+D.hue+ri)%COLS.length]);b.material.opacity=k*(.15+.35*lv+kk*.6);b.visible=!PHONE||q.j%2==0||kk>.3})});
- /* mirror ball and sparkles */
- var zb=-38;MB.position.set(xr(zb),yr(zb)+15,zb);MB.rotation.y=t*.9;
- /* soft light pools and their beams */
- PO.forEach(function(po){var u=po.userData;if(u.bar!==D.bar){u.bar=D.bar;u.ph+=1.3+Math.random()*2}var z=u.z0+Math.sin(t*u.sp*.8+u.ph)*3,x=Math.sin(t*u.sp+u.ph)*7.5,r=u.r*(1.15+.12*lv+kk*.15);
-  po.position.set(xr(z)+x,yr(z)+.07,z);po.rotation.set(-Math.PI/2,0,0);po.scale.set(r*2,r*2,1);var c=COLS[(u.i+D.hue)%COLS.length];po.material.color.setHex(c);po.material.opacity=k*(.35+.25*lv+kk*.55);
-  var bm=u.beam,zs=z-10;V1.set(xr(zs)+x*.25,yr(zs)+13,zs);V2.copy(po.position).sub(V1);var L=V2.length();V2.normalize();V3.copy(CC.position).sub(V1);V4.crossVectors(V2,V3).normalize();V3.crossVectors(V4,V2);
-  bm.matrix.makeBasis(V4.multiplyScalar(r*.75),V2.multiplyScalar(L),V3);bm.matrix.setPosition(V1);bm.matrixWorldNeedsUpdate=true;bm.material.color.setHex(c);bm.material.opacity=k*(.1+.14*lv+kk*.22)});
- /* sky hearts beat */
- SH.forEach(function(h){var u=h.userData,s=u.s*(1+.18*Math.max(kk,Math.sin(t*2.4+u.ph)*.3));h.position.set(CC.position.x+u.x,CC.position.y+u.y,u.z);h.scale.set(s,s,1);h.lookAt(CC.position);h.material.opacity=k*(.35+.45*lv)});
+ if(HL){HL.intensity=save.hl*(1-.88*k)+kk*.08*k;HL.color.setHex(save.hc).lerp(TMP.setHex(0xFF6FC0),.8*k);HL.groundColor.setHex(save.hg).lerp(TMP.setHex(0x2A0622),.85*k)}dl.intensity=save.dl*(1-.97*k);
+ if(S.fog){TMP.setHex(save.fc).lerp(TMP.clone().setHex(0x1A0520),k);S.fog.color.copy(TMP)}
+ if(k>.5)S.background=NIGHT;
+ save.lamps=[];try{lp.forEach(function(LG){var h=LG.children[2];if(!h||!h.material||!h.material.color)return;save.lamps.push([h.material,h.material.color.getHex()]);var u=LG.userData;if(!u.fk||t>u.fk){u.fk=t+.05+Math.random()*(Math.random()<.25?.12:1.4);u.fv=Math.random()<.3?.06+Math.random()*.2:.6+Math.random()*.3}h.material.color.lerp(TMP.setHex(0xFF8AD0),.5*k).multiplyScalar(1-k+k*u.fv)})}catch(e){}
+ DK.position.copy(CC.position);DK.quaternion.copy(CC.quaternion);DK.translateZ(-.9);DK.material.opacity=k*(.66-kk*.1);
+ HZ.position.copy(CC.position);HZ.quaternion.copy(CC.quaternion);HZ.translateZ(-1);HZ.material.opacity=k*(.05+kk*.06);
+ /* coloured lights: jump to a new spot on every beat, glide between, flash on the kick */
+ PL.forEach(function(p,i){var u=p.userData;if(u.b!==D.bi){u.b=D.bi;u.tx=(Math.random()-.5)*8;u.tz=-4-i*6-Math.random()*6}u.x=(u.x||0)+((u.tx||0)-(u.x||0))*Math.min(1,dt*9);u.z=(u.z||-6)+((u.tz||-6)-(u.z||-6))*Math.min(1,dt*9);
+  p.position.set(xr(u.z)+u.x,yr(u.z)+2.2,u.z);p.color.setHex(COLS[(i+hue)%6]);p.intensity=k*(3.2+7*kk)});
+ /* beams + pools: every beat they snap to a new place (pattern changes every bar), sweep a little, pulse */
+ PO.forEach(function(po){var u=po.userData,pat=(D.bar%4+4)%4;if(u.b!==D.bi){u.b=D.bi;var s=u.side*((D.beat4+u.i)%2?1:-1);u.tx=u.wall?u.side*7.6:(pat===0?s*(1.5+Math.random()*4):pat===1?LX[(D.beat4+u.i)%3]:pat===2?Math.sin(D.bi+u.i)*6:(Math.random()-.5)*10);u.tz=u.z0+(Math.random()-.5)*4}
+  u.x+=(u.tx-u.x)*Math.min(1,dt*10);u.z+=(u.tz-u.z)*Math.min(1,dt*10);var z=u.z,x=u.x+Math.sin(t*1.7+u.i)*.4,r=u.r*(1+.25*kk),c=COLS[(u.i+hue)%6];
+  if(u.wall){po.position.set(xr(z)+x,yr(z)+2.4+Math.sin(t+u.i)*.6,z);po.rotation.set(0,-u.side*Math.PI/2,0)}else{po.position.set(xr(z)+x,yr(z)+.07,z);po.rotation.set(-Math.PI/2,0,0)}
+  po.scale.set(r*2,r*2,1);po.material.color.setHex(c);po.material.opacity=k*(.6+.45*kk);
+  V1.set(xr(z-12)+x*.2,yr(z-12)+15,z-12);strip(u.beam,V1,po.position,r*.8,CC);strip(u.glow,V1,po.position,r*1.8,CC);u.beam.material.color.setHex(c);u.glow.material.color.setHex(c);u.beam.material.opacity=k*(.14+.3*kk);u.glow.material.opacity=k*(.05+.12*kk)});
+ /* lasers: fan pattern changes every bar, sweep with the beat, flash on the kick */
+ RIGS.forEach(function(rig,ri){var z=-55-ri*8,ox=xr(z)+rig.side*14,oy=yr(z)+rig.h;V1.set(ox,oy,z);var pat=(D.bar%3+3)%3,sw=Math.sin((D.bi+D.bp)*Math.PI/2+ri)*.8;
+  rig.L.forEach(function(L){var sp=L.j/(L.n-1)-.5,a,e;if(ri<2){a=-rig.side*(.5+sp*(pat===1?.5:1.6)+sw*(pat===2?.3:1));e=pat===1?-.25:-.05-Math.abs(sp)*.3}else{a=sp*2.4+sw;e=-.6-.2*Math.sin(D.bi+L.j)}
+   var E=new THREE.Vector3(Math.sin(a)*Math.cos(e),Math.sin(e),Math.cos(a)*Math.cos(e)).multiplyScalar(140).add(V1),O=V1.clone();
+   var on2=!PHONE||L.j%2===0||kk>.4,c=COLS[(L.j+hue+ri)%6];L.core.visible=L.halo.visible=on2;strip(L.core,O,E,.22,CC);strip(L.halo,O,E,1.6,CC);
+   L.core.material.color.setHex(c);L.halo.material.color.setHex(c);L.core.material.opacity=k*(.25+.7*kk);L.halo.material.opacity=k*(.06+.16*kk)})});
+ /* road hearts */
+ var dist=st.dist||0;RH.forEach(function(m){var u=m.userData;if(!u.d||u.d<dist-12||u.d>dist+SPAN+20)placeHeart(m,(u.d&&u.d>dist-40&&u.d<dist+SPAN+20)?dist+SPAN+Math.random()*6:dist+Math.random()*SPAN);
+  var z=-(u.d-dist),a=xr(z+1),b=xr(z-1),ya=yr(z+1),yb=yr(z-1),f=V1.set(b-a,yb-ya,-2).normalize(),rt=V2.crossVectors(f,V3.set(0,1,0)).normalize(),nm=V4.crossVectors(rt,f);
+  var c=Math.cos(u.r),sn=Math.sin(u.r),rx=rt.clone().multiplyScalar(c).addScaledVector(f,sn),fy=f.clone().multiplyScalar(c).addScaledVector(rt,-sn),s=u.s*(1+kk*.1);
+  m.matrix.makeBasis(rx.clone().multiplyScalar(s),fy.clone().multiplyScalar(s),nm);m.matrix.setPosition(xr(z)+u.x,yr(z)+.035,z);m.matrixWorldNeedsUpdate=true;
+  u.ha.matrix.makeBasis(rx.multiplyScalar(s),fy.multiplyScalar(s),nm);u.ha.matrix.setPosition(xr(z)+u.x,yr(z)+.03,z);u.ha.matrixWorldNeedsUpdate=true});
+ RHM.uniforms.kick.value=kk;RHM.uniforms.op.value=Math.min(1,k*1.4);HAM.opacity=k*(.22+.4*kk);
+ /* gobos + sky hearts */
+ GB.forEach(function(g,i){var u=g.userData,z=-2-((t*u.sp*4-u.z)%60),x=Math.sin(t*u.sp+u.ph+D.beat4)*3.4;g.position.set(xr(z)+x,yr(z)+.06,z);g.rotation.set(-Math.PI/2,0,t*u.sp+u.ph);g.scale.setScalar(.9+.6*kk);g.material.color.setHex(i%3?0xFF4FB0:COLS[(i+hue)%6]);g.material.opacity=k*(.15+.3*kk)});
+ SH.forEach(function(h){var u=h.userData,s=u.s*(1+.22*kk);h.position.set(CC.position.x+u.x,CC.position.y+u.y,u.z);h.scale.set(s,s,1);h.lookAt(CC.position);h.material.opacity=k*(.25+.5*kk)});
+ /* Milkdrop sky */
+ if(MD.st===2){try{MD.viz.render();MD.tex.needsUpdate=true}catch(e){}MD.mesh.position.copy(CC.position);MD.mesh.material.opacity=k*.9}
  D.restore=1};
-S.onAfterRender=function(){if(!D.restore)return;D.restore=0;if(save.sv!=null&&typeof SKYS!=='undefined'&&SKYS){SKYS.visible=save.sv;SKYS.material.opacity=save.so}if(save.lamps)save.lamps.forEach(function(q){q[0].color.setHex(q[1])});if(HL){HL.intensity=save.hl;HL.color.setHex(save.hc);HL.groundColor.setHex(save.hg)}dl.intensity=save.dl;if(S.fog)S.fog.color.setHex(save.fc);S.background=save.bg};
+S.onAfterRender=function(){if(inMir||!D.restore)return;D.restore=0;if(save.lamps)save.lamps.forEach(function(q){q[0].color.setHex(q[1])});if(HL){HL.intensity=save.hl;HL.color.setHex(save.hc);HL.groundColor.setHex(save.hg)}dl.intensity=save.dl;if(S.fog)S.fog.color.setHex(save.fc);S.background=save.bg};
 })();
 
 
