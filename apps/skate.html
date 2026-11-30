@@ -1000,7 +1000,10 @@ g.groups.forEach(function(q,i){G.addGroup(q[0],q[1],i)});G.computeVertexNormals(
 /* phones and tablets: shrink character skins to 2048 px before they go to the GPU (four 4096 skins = ~500 MB, which makes mobile browsers kill the tab) */
 var NMcap=(function(){try{var touch=(navigator.maxTouchPoints||0)>0&&matchMedia('(pointer:coarse)').matches;return touch?2048:0}catch(e){return 0}})();
 function NMshrink(im){if(!NMcap||Math.max(im.width,im.height)<=NMcap)return im;var k=NMcap/Math.max(im.width,im.height),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c}
-function NMtex(T,m){return m._t||(m._t=m.tex.map(function(u){var t=new T.Texture(),im=new Image();im.onload=function(){t.image=NMshrink(im);t.needsUpdate=true};im.src=u;if(T.SRGBColorSpace&&T.ColorManagement)t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}))}
+var NM2K={'425502c869ab28':1,'6f983172273c93':1,'c317c9e26465bd':1,'d1874e2016ff05':1};
+/* phones load ready-made 2048 skins straight away (decoding the 4096 ones, even briefly, used ~64 MB each and crashed iPhones) */
+function NMsrc(u){if(!NMcap||typeof u!=='string')return u;var m=u.match(/\/hs\/([0-9a-f]{14})\.jpg$/);return m&&NM2K[m[1]]?u.replace(/\.jpg$/,'_2k.jpg'):u}
+function NMtex(T,m){return m._t||(m._t=m.tex.map(function(u){var t=new T.Texture(),im=new Image();im.onload=function(){t.image=NMshrink(im);t.needsUpdate=true};im.src=NMsrc(u);if(T.SRGBColorSpace&&T.ColorManagement)t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}))}
 function NMclips(m){if(m._c)return m._c;var c={},nb=m.bones.length;for(var k in m.clips||{}){var q=m.clips[k];c[k]={n:q.n,dur:q.dur,q:new Int16Array(NMu8(q.q).buffer),hp:new Float32Array(NMu8(q.hp).buffer),nb:nb}}return m._c=c}
 function NMmake(T,m,o){o=o||{};var G=NMgeo(T,m),tx=NMtex(T,m),sk=!!m.bones;
 var mats=tx.map(function(t){var M=o.basic?new T.MeshBasicMaterial({map:t}):new T.MeshLambertMaterial({map:t});if(sk&&parseInt(T.REVISION)<129)M.skinning=true;if(o.side||m.ds)M.side=o.side||T.DoubleSide;return M});
