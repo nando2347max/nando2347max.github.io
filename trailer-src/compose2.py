@@ -4,7 +4,7 @@ spec=importlib.util.spec_from_file_location('c2','card2.py');c2=importlib.util.m
 S0=9.0;FPS=30;W,H=1280,720
 J=json.load(open('cut2.json'));C=J['C'];IDS=J['IDS']
 FLASH={16.25:.9,30.44:.7,31.14:.7,31.90:.9}
-NAMES={'B01':('MAX','l'),'B02':('ZOË','r')}
+NAMES={'B01':('NANDO','l'),'B02':('BENTE','r')}
 RANGE={'A06':(0,31),'A09':(0,27)}        # usable frames (camera clipped at the very end)
 OFFS={}
 fn=lambda s:round((s-S0)*FPS)
@@ -15,7 +15,7 @@ def cp(n,src):shutil.copy(src,'out2/%05d.jpg'%n)
 for i in range(73):cp(i,'logo/%04d.jpg'%i)
 for n in range(73,218):cp(n,'card2/%04d.jpg'%n)
 NW={k:c2.shadowed(c2.word_img(v[0],210,6),(0,10)) for k,v in NAMES.items()}
-TAGS={'A08':'LOUIE','C07':'BONES','C08':'FRANKENSTEIN','C09':'ROFFA RIDER','C10':'JESTER GIRL'}
+TAGS={'A08':'LOUIE','C07':'BONES','C08':'FRANKENSTEIN','C09':'ROTTERDAM SPIDERMAN','C10':'JESTER GIRL'}
 TW={k:c2.shadowed(c2.word_img(v,96,4),(0,6)) for k,v in TAGS.items()}
 for k,sid in enumerate(IDS):
     a,b=fn(C[k]),fn(C[k+1]);N=b-a;src='h/frames/'+sid;fs=sorted(os.listdir(src))
@@ -41,5 +41,6 @@ for k,sid in enumerate(IDS):
         for ft,amp in FLASH.items():
             if 0<=t-ft<.12:im=Image.blend(im,Image.new('RGB',(W,H),(255,255,255)),amp*(1-(t-ft)/.12))
         put(n,im)
-for n in range(fn(45.07),fn(50.75)):cp(n,'end2/%04d.jpg'%n)
-print('frames',len(os.listdir('out2')),'expected',fn(50.75))
+END=C[-1]+5.68
+for n in range(fn(C[-1]),fn(END)):cp(n,'end2/%04d.jpg'%n)
+print('frames',len(os.listdir('out2')),'expected',fn(END))

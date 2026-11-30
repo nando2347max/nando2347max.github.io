@@ -3,7 +3,7 @@ import math, os
 import importlib.util,sys
 spec=importlib.util.spec_from_file_location('c2','card2.py');c2=importlib.util.module_from_spec(spec);sys.argv=['x'];spec.loader.exec_module(c2)
 W,H,FPS,S0=c2.W,c2.H,c2.FPS,9.0
-START=45.07;END=float(os.environ.get('END','50.5'));HITS=[float(x) for x in os.environ.get('HITS','').split(',') if x]
+import json;START=json.load(open('cut2.json'))['C'][-1];END=float(os.environ.get('END',str(START+5.43)));HITS=[float(x) for x in os.environ.get('HITS','').split(',') if x]
 P1=c2.shadowed(c2.word_img('PLAY NOW',44,14),(0,5));P2=c2.shadowed(c2.word_img('NANDODEGROOT.COM',32,8),(0,4))
 os.makedirs('end2',exist_ok=True)
 for f in os.listdir('end2'):os.remove('end2/'+f)

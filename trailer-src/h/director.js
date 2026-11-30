@@ -40,8 +40,9 @@ function cam(st){var s=__shot,c=window.__skCtx;if(!s)return null;var me=c.B,gh=w
   var o=s.o.slice(),l=(s.l||[0,1,0]).slice();if(s.mo){o[0]+=s.mo[0]*t;o[1]+=s.mo[1]*t;o[2]+=s.mo[2]*t}if(s.ml){l[0]+=s.ml[0]*t;l[1]+=s.ml[1]*t;l[2]+=s.ml[2]*t}
   if(s.orbit){var a=(s.a0||0)+s.orbit*t,r=s.r||3;o=[Math.sin(a)*r,s.o[1],Math.cos(a)*r]}
   if(s.fixed){o[2]+=el}
-  if(!s.head){var z=subj.position.z,xr=c.xr,hd=-Math.atan((xr(z-4)-xr(z))/4),ch=Math.cos(hd),sh=Math.sin(hd),rt=function(v){return [v[0]*ch+v[2]*sh,v[1],-v[0]*sh+v[2]*ch]};if(!s.noRot){o=rt(o);l=rt(l)}}
-  var fov=s.fov+(s.dfov||0)*t;TC.fov=fov;TC.aspect=W/H;TC.updateProjectionMatrix();TC.position.set(p.x+o[0],p.y+o[1],p.z+o[2]);try{var gy=c.yr(TC.position.z)+.35;if(TC.position.y<gy)TC.position.y=gy}catch(e){}TC.up.set(0,1,0);TC.lookAt(p.x+l[0],p.y+l[1],p.z+l[2]);var roll=(s.roll||0)+(s.shake?Math.sin(__cfg.t*31)*s.shake:0);if(roll)TC.rotateZ(roll);TC.updateMatrixWorld();
+  if(s.loc){var lo=s.locObj==='root'&&window.__locObj?window.__locObj:subj,lq=s.lq0||lo.getWorldQuaternion(new THREE.Quaternion());if(s.locFix&&!s.lq0)s.lq0=lq.clone();o=new THREE.Vector3().fromArray(o).applyQuaternion(lq).toArray();l=new THREE.Vector3().fromArray(l).applyQuaternion(lq).toArray()}
+  if(!s.head&&!s.loc){var z=subj.position.z,xr=c.xr,hd=-Math.atan((xr(z-4)-xr(z))/4),ch=Math.cos(hd),sh=Math.sin(hd),rt=function(v){return [v[0]*ch+v[2]*sh,v[1],-v[0]*sh+v[2]*ch]};if(!s.noRot){o=rt(o);l=rt(l)}}
+  var fov=s.fov+(s.dfov||0)*t;TC.fov=fov;TC.near=s.near||.05;TC.aspect=W/H;TC.updateProjectionMatrix();TC.position.set(p.x+o[0],p.y+o[1],p.z+o[2]);try{var gy=c.yr(TC.position.z)+.35;if(TC.position.y<gy)TC.position.y=gy}catch(e){}TC.up.set(0,1,0);TC.lookAt(p.x+l[0],p.y+l[1],p.z+l[2]);var roll=(s.roll||0)+(s.shake?Math.sin(__cfg.t*31)*s.shake:0);if(roll)TC.rotateZ(roll);TC.updateMatrixWorld();
   window.__SKFOC=Math.max(1,TC.position.distanceTo(p));return TC}
 var oBR=window.skBlurRender;window.__cap=null;window.__want=0;
 window.skBlurRender=function(R,S,C,b,rt){if(window.__skCtx&&R!==__skCtx.R)return;if(rt)return oBR.apply(this,arguments);var sz=R.getSize(new THREE.Vector2());if(sz.x!==W||sz.y!==H){R.setPixelRatio(1);R.setSize(W,H,false)}
@@ -54,5 +55,7 @@ window.__jumpNow=function(){var st=__skCtx.getSt();st.stun=0;st.olPop=1;if(st.y<
 window.__lane=function(L){var st=__skCtx.getSt();st.l=st.px=L};
 window.__clear=function(a,b){var st=__skCtx.getSt();st.o.forEach(function(o){if(o.z<99&&o.z>a&&o.z<b&&!o.tube&&!o.pad){__skCtx.S.remove(o.m);o.z=99}})};
 window.__trick=function(ft){var st=__skCtx.getSt();st.stun=0;if(st.y<.05){st.vy=9;st.sl=0}st.flip=true;st.fp=0;st.ft=ft};window.__jump=function(){var st=__skCtx.getSt();st.stun=0;if(st.y<.05){st.vy=9;st.sl=0}};
+/* the giant (Jester Girl etc.): its Hips bone becomes the camera subject, its turning root the camera frame */
+window.__giant=function(){var g=null;__skCtx.S.traverse(function(o){if(g||!o.userData||!o.userData.noComic||Math.abs(o.scale.x-6.4)>.01)return;var v=true,p=o;while(p){if(!p.visible)v=false;p=p.parent}if(v)g=o});if(!g)return 0;window.__subObj=g.getObjectByName('Hips');window.__locObj=g.children[0];return 1};
 window.__hideUI=function(){var css=document.createElement('style');css.textContent='body *:not(canvas){visibility:hidden!important} canvas{visibility:visible!important}';document.head.appendChild(css)};
 })();

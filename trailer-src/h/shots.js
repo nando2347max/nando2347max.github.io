@@ -37,6 +37,9 @@ module.exports=[
  {id:'C09',s:{who:'r',lvl:'desert'},at:70,pre:2,ghost:null,cam:{sub:'me',o:[.4,.9,-4.8],l:[0,1.1,0],fov:55},n:F(23),pr:[[.05,"__key('ArrowDown')"]]},
  {id:'C08',s:{who:'f',lvl:'zombie'},wait:6000,at:70,pre:3,lane:1,ap:false,ghost:null,cam:{sub:'me',o:[1.5,1.35,-4.6],l:[0,1.25,0],fov:52,mo:[0,0,.5]},n:40,pr:[[-1,"__clear(-80,6);[[0,-6],[2,-9],[0,-13],[2,-16],[0,-20],[2,-24],[0,-28],[2,-32],[0,-36]].forEach(function(q){__put(8,q[0],q[1])})"]]},
  {id:'C10',s:N,pre0:"window.__gyi=0",at:292,pre:1.2,lane:1,ap:true,ghost:{off:1.5,x:0,osc:.6},cam:{sub:'me',o:[-1.4,.4,3.4],l:[-1.5,7,-24],fov:68,mo:[0,.15,0],bk:.1},n:33},
+ // Jester Girl dancing, seen from behind: medium close-up on her hips. Her van throw is set as long done and her dance
+ // clock is set to the stretch where she dances with her back to the road (no spin, no stomp), so the shot is the same every build
+ {id:'C17',s:N,pre0:"window.__gyi=0",at:262,pre:.5,lane:1,ap:true,ghost:null,cam:{sub:'obj',loc:true,locObj:'root',locFix:true,o:[1.3,.9,-6.3],l:[0,.15,0],mo:[-.35,0,.35],fov:40,near:3.5,bk:.1},n:34,pr:[[-.45,"st.thr0=st.t-100"],[-.25,"st.jv=1;st.jt0=st.t-5.35;st.thr0=st.t-100"],[-.05,"__giant()"]]},
 ];
 module.exports.find(s=>s.id==='C10').n=Math.round((43.61-9)*30)-Math.round((43.13-9)*30);
 module.exports.C=C;

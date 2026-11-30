@@ -1,9 +1,9 @@
 import json,os,numpy as np,soundfile as sf,subprocess,sys
 S0=9.0;FPS=30
 J=json.load(open('cut2.json'));C=J['C'];IDS=J['IDS']
-RANGE={'A06':(0,31),'A09':(0,27)};OFFS={};SILENT={'B01','B02','C01'}
+RANGE={'A06':(0,31),'A09':(0,27)};OFFS={};SILENT={'B01','B02','C01','C17'}
 fn=lambda s:round((s-S0)*FPS)
-NF=fn(50.75);on=np.zeros(NF)
+NF=fn(C[-1]+5.68);on=np.zeros(NF)
 for k,sid in enumerate(IDS):
     a,b=fn(C[k]),fn(C[k+1]);N=b-a
     if sid in SILENT:continue

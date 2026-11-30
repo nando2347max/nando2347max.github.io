@@ -18,7 +18,7 @@ cd "$SRC/h"
 if [ $# -gt 0 ]; then
   for s in "$@"; do node render.js "$s"; done
 else
-  for g in A01 A02,A03,A04,A05 A06,A07,A08 C13,A11,A12 C16 B01 C02,C03 C03,C04,C05,C06 C07,C09 C08,C10 C11,C14 C15 C04 B02; do
+  for g in A01 A02,A03,A04,A05 A06,A07,A08 C13,A11,A12 C16 B01 C02,C03 C03,C04,C05,C06 C07,C09 C08,C10 C17 C11,C14 C15 C04 B02; do
     node render.js "$g"
   done
 fi
@@ -27,7 +27,9 @@ fi
 cd "$SRC"
 python3 card2.py
 python3 endcard2.py
-for n in $(seq 1245 1251); do [ -f end2/$n.jpg ] || cp end2/1244.jpg end2/$n.jpg; done
+L=$(ls end2 | sort -n | tail -1); L=${L%.jpg}
+E=$(python3 -c "import json;c=json.load(open('cut2.json'))['C'][-1];print(round((c+5.68-9)*30))")
+for n in $(seq $((10#$L+1)) $((E-1))); do cp end2/$L.jpg end2/$n.jpg; done
 rm -rf out2
 python3 compose2.py
 
