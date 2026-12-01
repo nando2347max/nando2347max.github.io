@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find &amp; Copy</title>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+  :root{
+    --bg:#16171a; --panel:#1f2024; --line:#2e3036; --text:#e8e8ea; --dim:#9a9ca3;
+    --accent:#4c8dff; --ok:#3fbf7f; --warn:#e3a33b; --bad:#e5534b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  main{max-width:1100px;margin:0 auto;padding:32px 24px 80px}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:var(--dim);margin:0 0 28px}
+  .step{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+        padding:18px 20px;margin-bottom:16px}
+  .step h2{font-size:15px;margin:0 0 10px;display:flex;align-items:center;gap:10px}
+  .num{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;
+       background:var(--accent);color:#fff;font-size:12px;font-weight:600}
+  .hint{color:var(--dim);font-size:13px;margin:6px 0 0}
+  #drop{border:2px dashed var(--line);border-radius:8px;padding:28px;text-align:center;
+        color:var(--dim);cursor:pointer;transition:.15s}
+  #drop.over{border-color:var(--accent);color:var(--text);background:#4c8dff12}
+  #thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  #thumbs img{height:60px;border-radius:4px;border:1px solid var(--line)}
+  button{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:8px 14px;
+         font:inherit;font-weight:500;cursor:pointer}
+  button.secondary{background:#33363d}
+  button:disabled{opacity:.4;cursor:default}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .pill{background:#2a2c31;border:1px solid var(--line);border-radius:999px;
+        padding:3px 10px;font-size:12px;color:var(--dim)}
+  .pill b{color:var(--text);font-weight:500}
+  .pill .x{margin-left:6px;cursor:pointer;color:var(--dim)}
+  progress{width:100%;height:6px;margin-top:10px;accent-color:var(--accent)}
+  #status{color:var(--dim);font-size:13px;margin-top:8px;min-height:1em}
+  table{width:100%;border-collapse:collapse;margin-top:10px;font-size:13px}
+  th{text-align:left;color:var(--dim);font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line)}
+  td{padding:4px 8px;border-bottom:1px solid #26282d;vertical-align:top}
+  td input{width:100%;background:transparent;border:1px solid transparent;color:var(--text);
+           font:inherit;padding:3px 4px;border-radius:4px}
+  td input:hover{border-color:var(--line)} td input:focus{border-color:var(--accent);outline:0}
+  td.path input{color:var(--dim)}
+  td.st{white-space:nowrap;font-size:12px}
+  .ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+  .found{color:var(--dim);font-size:12px;word-break:break-all;padding:0 4px}
+  .del{background:none;color:var(--dim);padding:2px 6px}
+  .del:hover{color:var(--bad)}
+  #unsupported{display:none;background:#e5534b22;border:1px solid var(--bad);
+               border-radius:8px;padding:12px 16px;margin-bottom:16px}
+  textarea{width:100%;background:#16171a;color:var(--text);border:1px solid var(--line);
+           border-radius:6px;padding:8px 10px;font:13px/1.5 ui-monospace,Menlo,monospace;resize:vertical}
+  textarea:focus{border-color:var(--accent);outline:0}
+  label.chk{display:flex;gap:6px;align-items:center;color:var(--dim);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Find &amp; Copy</h1>
+  <p class="sub">Drop a screenshot of a file list (e.g. the Premiere project panel) or paste file names. The page reads the file names and paths, finds them on your drive and copies them to a folder.</p>
+
+  <div id="unsupported">This page needs <b>Google Chrome</b> or <b>Microsoft Edge</b> (Safari and Firefox can't write to folders). Open this file in Chrome.</div>
+
+  <section class="step">
+    <h2><span class="num">1</span>Screenshot(s)</h2>
+    <div id="drop">Drop screenshots here, click to choose, or paste with <b>⌘V</b></div>
+    <input type="file" id="fileIn" accept="image/*" multiple hidden>
+    <div id="thumbs"></div>
+    <progress id="ocrProg" value="0" max="1" hidden></progress>
+    <p class="hint" style="margin-top:16px"><b style="color:var(--text)">Or paste file names</b>, one per line. Full paths work too.</p>
+    <textarea id="names" rows="6" placeholder="nachtkijker.png&#10;2_nummerbordje.png&#10;WhatsApp Image 2026-10-06 at 12.37.00.jpeg"></textarea>
+    <div class="row" style="margin-top:8px"><button id="addNames">Add to list</button></div>
+  </section>
+
+  <section class="step">
+    <h2><span class="num">2</span>Check the list <span class="pill" id="count">0 files</span></h2>
+    <p class="hint">Text recognition isn't perfect. Small typos are fine (the search is forgiving), but you can click any cell to fix it.</p>
+    <table id="tbl">
+      <thead><tr><th style="width:32%">File name</th><th>Path in screenshot</th><th style="width:150px">Status</th><th style="width:30px"></th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div class="row" style="margin-top:10px"><button class="secondary" id="addRow">+ Add row</button></div>
+  </section>
+
+  <section class="step">
+    <h2><span class="num">3</span>Where to search</h2>
+    <p class="hint" style="margin-top:0">Pick the drive or folder that contains the files, e.g. <b>SSD 2 WGTZM</b> (in the picker: your Mac → the drive). You can add more than one, like your Desktop.</p>
+    <div class="row" style="margin-top:10px">
+      <button id="addSrc">Add folder to search…</button>
+      <span id="srcList" class="row"></span>
+    </div>
+  </section>
+
+  <section class="step">
+    <h2><span class="num">4</span>Copy to</h2>
+    <div class="row">
+      <button id="pickDest">Choose destination folder…</button>
+      <span id="destName" class="pill">none</span>
+      <label class="chk"><input type="checkbox" id="keep"> Keep original folder structure</label>
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="row">
+      <button id="run" disabled>Find &amp; copy</button>
+      <button class="secondary" id="findOnly" disabled>Only find (don't copy)</button>
+      <button class="secondary" id="report" disabled>Download report (.csv)</button>
+    </div>
+    <progress id="runProg" value="0" max="1" hidden></progress>
+    <div id="status"></div>
+  </section>
+<div style="text-align:center;margin:30px 0 0;font:10px/1.2 Arial,Helvetica,sans-serif;color:#8a8f9c;opacity:.75">© Nando de Groot · (mostly) all rights reserved 2026</div>
+</main>
+
+<script>
+/* ---------------------------------------------------------------- state */
+let items = [];          // {name, folder, status, cls, found:{handle, rel}, target}
+const sources = [];      // {handle, name}
+let dest = null;
+const index = new Map(); // normName -> [{handle, rel}]
+let indexed = new Set();
+
+const $ = s => document.querySelector(s);
+const supported = 'showDirectoryPicker' in window;
+if (!supported) $('#unsupported').style.display = 'block';
+
+/* ---------------------------------------------------------------- helpers */
+const clean = s => s.normalize('NFC').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').trim();
+const norm  = s => clean(s).toLowerCase().replace(/\s+/g,'');
+const MEDIA = 'jpeg|jpg|png|tiff?|heic|gif|bmp|webp|psd|ai|eps|svg|pdf|mov|mp4|m4v|mxf|avi|mkv|mts|m2ts|r3d|braw|prproj|aep|wav|mp3|aiff?|m4a|aac|flac|srt|xml|txt|docx?|xlsx?';
+const EXT_RE = new RegExp('^(.*?)[\\s.,;:]*\\.?(' + MEDIA + ')$', 'i');
+
+function repairName(s){
+  s = s.trim().replace(/[.,;:]+$/,'');
+  const m = s.match(EXT_RE);
+  return (m && m[1]) ? `${m[1]}.${m[2]}` : s;
+}
+const looksPath = s => /^(\/|~\/|Volumes\/|Users\/)/.test(s.trim());
+function looksName(s){
+  s = repairName(s);
+  const i = s.lastIndexOf('.');
+  return i > 0 && s.length - i - 1 >= 1 && s.length - i - 1 <= 5 && !looksPath(s);
+}
+
+function lev(a,b){
+  if (a===b) return 0;
+  const m=a.length,n=b.length; if(!m) return n; if(!n) return m;
+  let prev=Array.from({length:n+1},(_,i)=>i), cur=new Array(n+1);
+  for(let i=1;i<=m;i++){
+    cur[0]=i;
+    for(let j=1;j<=n;j++){
+      cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+    }
+    [prev,cur]=[cur,prev];
+  }
+  return prev[n];
+}
+const ratio = (a,b) => 1 - lev(a,b)/Math.max(a.length,b.length,1);
+
+/* ---------------------------------------------------------------- OCR */
+async function prepImage(file){
+  const img = await createImageBitmap(file);
+  const scale = img.width < 2000 ? 2 : 1;
+  const c = document.createElement('canvas');
+  c.width = img.width*scale; c.height = img.height*scale;
+  const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img,0,0,c.width,c.height);
+  const d = g.getImageData(0,0,c.width,c.height), p = d.data;
+  let sum = 0;
+  for (let i=0;i<p.length;i+=4){ const v=.299*p[i]+.587*p[i+1]+.114*p[i+2]; p[i]=p[i+1]=p[i+2]=v; sum+=v; }
+  if (sum/(p.length/4) < 128) for (let i=0;i<p.length;i+=4){ p[i]=p[i+1]=p[i+2]=255-p[i]; }
+  g.putImageData(d,0,0);
+  return c;
+}
+
+let worker = null;
+async function ocr(file, onProgress){
+  if (!worker){
+    worker = await Tesseract.createWorker('eng', 1, {
+      logger: m => { if (m.status === 'recognizing text') onProgress(m.progress); }
+    });
+    await worker.setParameters({ tessedit_pageseg_mode: '11', preserve_interword_spaces: '1' });
+  }
+  const canvas = await prepImage(file);
+  const { data } = await worker.recognize(canvas);
+  return data.words.filter(w => w.text.trim() && w.confidence > 10)
+    .map(w => ({ text:w.text, x:w.bbox.x0, y:w.bbox.y0, w:w.bbox.x1-w.bbox.x0, h:w.bbox.y1-w.bbox.y0 }));
+}
+
+/* boxes -> rows -> cells */
+function groupRows(boxes){
+  if (!boxes.length) return [];
+  const hs = boxes.map(b=>b.h).sort((a,b)=>a-b), medH = hs[hs.length>>1];
+  boxes = [...boxes].sort((a,b)=>(a.y+a.h/2)-(b.y+b.h/2));
+  const rows=[]; let cur=[], cy=null;
+  for (const b of boxes){
+    const y=b.y+b.h/2;
+    if (cur.length && Math.abs(y-cy) > medH*0.6){ rows.push(cur); cur=[]; }
+    cur.push(b); cy = cur.reduce((s,c)=>s+c.y+c.h/2,0)/cur.length;
+  }
+  if (cur.length) rows.push(cur);
+  return rows.map(r=>{
+    r.sort((a,b)=>a.x-b.x);
+    const cells=[];
+    for (const b of r){
+      const last=cells[cells.length-1];
+      if (last && b.x - last.x2 < medH*1.6){ last.text += ' '+b.text; last.x2=Math.max(last.x2,b.x+b.w); }
+      else cells.push({text:b.text, x:b.x, x2:b.x+b.w});
+    }
+    return cells;
+  });
+}
+
+function parseRows(rows){
+  const out=[];
+  for (const cells of rows){
+    let texts = cells.map(c=>clean(c.text));
+    const j = texts.join(' ').toLowerCase();
+    if (j.includes('file path') || j.includes('clip name') || j.includes('file name')) continue;
+    const pi = texts.findIndex(looksPath);
+    if (pi >= 0){
+      let folder = texts[pi];
+      if (!/^[\/~]/.test(folder)) folder = '/'+folder;
+      folder = folder.replace(/^\/[NM]?[VN]olumes\//,'/Volumes/');
+      let name=null;
+      for (let i=pi-1;i>=0;i--) if (looksName(texts[i])) { name=repairName(texts[i]); break; }
+      if (name) out.push({name, folder});
+    } else {
+      const ns = texts.filter(looksName);
+      if (ns.length) out.push({name:repairName(ns[ns.length-1]), folder:''});
+    }
+  }
+  return out;
+}
+
+/* ---------------------------------------------------------------- UI: images */
+const drop=$('#drop'), fileIn=$('#fileIn');
+drop.onclick = () => fileIn.click();
+fileIn.onchange = () => handleImages([...fileIn.files]);
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over');
+  handleImages([...e.dataTransfer.files].filter(f=>f.type.startsWith('image/'))); };
+document.addEventListener('paste', e => {
+  const fs=[...e.clipboardData.items].filter(i=>i.type.startsWith('image/')).map(i=>i.getAsFile());
+  if (fs.length) handleImages(fs);
+});
+
+async function handleImages(files){
+  const prog=$('#ocrProg'); prog.hidden=false;
+  for (let k=0;k<files.length;k++){
+    const f=files[k];
+    const t=document.createElement('img'); t.src=URL.createObjectURL(f); $('#thumbs').append(t);
+    setStatus(`Reading screenshot ${k+1} of ${files.length}…`);
+    const boxes = await ocr(f, p => prog.value = (k+p)/files.length);
+    const found = parseRows(groupRows(boxes));
+    for (const it of found)
+      if (!items.some(x=>x.name===it.name && x.folder===it.folder)) items.push({...it, status:'', cls:''});
+  }
+  prog.hidden=true;
+  setStatus(`Read ${items.length} file names.`);
+  render();
+}
+
+/* ---------------------------------------------------------------- UI: typed names */
+function parseNameList(text){
+  const out=[];
+  for (let line of text.split(/\r?\n/)){
+    line = clean(line).replace(/^["']|["']$/g,'');
+    if (!line) continue;
+    let folder='', name=line;
+    const slash = line.lastIndexOf('/');
+    if (slash >= 0){ folder = line.slice(0,slash) || '/'; name = line.slice(slash+1); }
+    name = repairName(name);
+    if (name) out.push({name, folder});
+  }
+  return out;
+}
+$('#addNames').onclick = () => {
+  const before = items.length;
+  for (const it of parseNameList($('#names').value))
+    if (!items.some(x => norm(x.name)===norm(it.name) && x.folder===it.folder))
+      items.push({...it, status:'', cls:''});
+  const added = items.length - before;
+  $('#names').value = '';
+  setStatus(`Added ${added} file name${added===1?'':'s'}${added ? '' : ' (all were already in the list)'}.`);
+  render();
+};
+
+/* ---------------------------------------------------------------- UI: table */
+function render(){
+  const tb=$('#tbl tbody'); tb.innerHTML='';
+  items.forEach((it,i)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML = `<td><input value="${esc(it.name)}" data-k="name"></td>
+      <td class="path"><input value="${esc(it.folder)}" data-k="folder">
+        ${it.found ? `<div class="found">→ ${esc(it.found.rel)}</div>` : ''}</td>
+      <td class="st ${it.cls}">${esc(it.status)}</td>
+      <td><button class="del" title="Remove">✕</button></td>`;
+    tr.querySelectorAll('input').forEach(inp => inp.oninput = () => {
+      it[inp.dataset.k] = inp.value; it.found=null; it.status=''; it.cls='';
+    });
+    tr.querySelector('.del').onclick = () => { items.splice(i,1); render(); };
+    tb.append(tr);
+  });
+  $('#count').textContent = `${items.length} file${items.length===1?'':'s'}`;
+  updateButtons();
+}
+const esc = s => String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+$('#addRow').onclick = () => { items.push({name:'',folder:'',status:'',cls:''}); render(); };
+
+/* ---------------------------------------------------------------- UI: folders */
+$('#addSrc').onclick = async () => {
+  try{
+    const h = await window.showDirectoryPicker({ id:'src', mode:'read' });
+    if (sources.some(s=>s.name===h.name)) return;
+    sources.push({handle:h, name:h.name}); renderSources();
+  }catch(e){}
+};
+function renderSources(){
+  const el=$('#srcList'); el.innerHTML='';
+  sources.forEach((s,i)=>{
+    const p=document.createElement('span'); p.className='pill';
+    p.innerHTML=`<b>${esc(s.name)}</b><span class="x">✕</span>`;
+    p.querySelector('.x').onclick=()=>{ sources.splice(i,1); index.clear(); indexed.clear(); renderSources(); };
+    el.append(p);
+  });
+  updateButtons();
+}
+$('#pickDest').onclick = async () => {
+  try{
+    dest = await window.showDirectoryPicker({ id:'dest', mode:'readwrite' });
+    $('#destName').innerHTML = `<b>${esc(dest.name)}</b>`; updateButtons();
+  }catch(e){}
+};
+function updateButtons(){
+  const ready = items.length && sources.length;
+  $('#findOnly').disabled = !ready;
+  $('#run').disabled = !(ready && dest);
+}
+
+/* ---------------------------------------------------------------- scanning */
+async function scan(src){
+  if (indexed.has(src.name)) return;
+  let n=0;
+  async function walk(dir, rel){
+    for await (const [name, h] of dir.entries()){
+      if (name.startsWith('.')) continue;
+      if (h.kind === 'directory'){
+        if (name==='Library' || name==='node_modules') continue;
+        await walk(h, rel+'/'+name);
+      } else {
+        const k=norm(name);
+        if (!index.has(k)) index.set(k,[]);
+        index.get(k).push({handle:h, rel:rel+'/'+name});
+        if (++n % 500 === 0) setStatus(`Scanning ${src.name}… ${n.toLocaleString()} files`);
+      }
+    }
+  }
+  setStatus(`Scanning ${src.name}…`);
+  await walk(src.handle, src.name);
+  indexed.add(src.name);
+}
+
+/* how well does a found location match the screenshot's path? */
+function folderScore(rel, folder){
+  if (!folder) return 0;
+  const a = rel.split('/').slice(0,-1).map(norm).reverse();
+  const b = folder.split('/').filter(Boolean).map(norm).reverse();
+  let s=0;
+  for (let i=0;i<Math.min(a.length,b.length);i++){
+    const r = ratio(a[i],b[i]);
+    if (r < 0.8) break;
+    s += r;
+  }
+  return s + ratio(a.slice().reverse().join('/'), b.slice().reverse().join('/')) * 0.5;
+}
+
+function lookup(name, folder){
+  const k=norm(name);
+  let hits = index.get(k) || [], how='exact name';
+  if (!hits.length){
+    let best=0;
+    for (const [key,list] of index){
+      if (Math.abs(key.length-k.length) > 4) continue;
+      const r = ratio(key,k);
+      if (r >= 0.88 && r > best){ best=r; hits=list; }
+      else if (r >= 0.88 && r === best) hits = hits.concat(list);
+    }
+    how = 'similar name';
+  }
+  if (!hits.length) return null;
+  const pick = hits.reduce((a,b)=> folderScore(b.rel,folder) > folderScore(a.rel,folder) ? b : a);
+  return {...pick, how, many: hits.length};
+}
+
+/* ---------------------------------------------------------------- copying */
+async function getDir(root, parts){
+  let d=root;
+  for (const p of parts) d = await d.getDirectoryHandle(p, {create:true});
+  return d;
+}
+async function exists(dir, name){
+  try{ return await (await dir.getFileHandle(name)).getFile(); }catch{ return null; }
+}
+async function uniqueName(dir, name, size){
+  const ex = await exists(dir, name);
+  if (!ex) return {name, skip:false};
+  if (ex.size === size) return {name, skip:true};
+  const dot=name.lastIndexOf('.'), stem=dot>0?name.slice(0,dot):name, ext=dot>0?name.slice(dot):'';
+  for (let i=2;;i++){ const n=`${stem} (${i})${ext}`; if (!await exists(dir,n)) return {name:n, skip:false}; }
+}
+
+async function go(copy){
+  if (copy){
+    const perm = await dest.requestPermission({mode:'readwrite'});
+    if (perm !== 'granted'){ setStatus('No permission to write to the destination.'); return; }
+  }
+  $('#run').disabled = $('#findOnly').disabled = true;
+  const prog=$('#runProg'); prog.hidden=false; prog.value=0;
+  try{
+    for (const s of sources) await scan(s);
+    let ok=0, miss=0;
+    for (let i=0;i<items.length;i++){
+      const it=items[i]; prog.value=(i+1)/items.length;
+      if (!it.name.trim()) continue;
+      setStatus(`${copy?'Copying':'Finding'} ${i+1} of ${items.length}: ${it.name}`);
+      const f = lookup(it.name, it.folder);
+      it.found = f;
+      if (!f){ it.status='Not found'; it.cls='bad'; miss++; continue; }
+      const tag = f.how==='exact name' ? '' : ' (similar name)';
+      if (!copy){ it.status='Found'+tag; it.cls=tag?'warn':'ok'; ok++; continue; }
+      const file = await f.handle.getFile();
+      const dir = document.getElementById('keep').checked
+        ? await getDir(dest, f.rel.split('/').slice(0,-1)) : dest;
+      const u = await uniqueName(dir, file.name, file.size);
+      if (u.skip){ it.status='Already there'; it.cls='ok'; it.target=u.name; ok++; continue; }
+      const out = await (await dir.getFileHandle(u.name, {create:true})).createWritable();
+      await file.stream().pipeTo(out);
+      it.target=u.name; it.status='Copied'+tag; it.cls=tag?'warn':'ok'; ok++;
+      if (i % 5 === 0) render();
+    }
+    render();
+    setStatus(`Done: ${items.length} listed, ${ok} ${copy?'copied':'found'}, ${miss} not found.`
+      + (miss ? ' Check the red rows: fix the name or add another folder to search, then run again.' : ''));
+    $('#report').disabled=false;
+  }catch(e){
+    console.error(e); setStatus('Something went wrong: '+e.message);
+  }finally{
+    prog.hidden=true; updateButtons();
+  }
+}
+$('#run').onclick = () => go(true);
+$('#findOnly').onclick = () => go(false);
+
+/* ---------------------------------------------------------------- report */
+$('#report').onclick = () => {
+  const q = s => `"${String(s??'').replace(/"/g,'""')}"`;
+  const lines = [['Name in screenshot','Path in screenshot','Found at','Status','Copied as'].map(q).join(',')]
+    .concat(items.map(it => [it.name,it.folder,it.found?.rel,it.status,it.target].map(q).join(',')));
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([lines.join('\n')],{type:'text/csv'}));
+  a.download='copy_report.csv'; a.click();
+};
+
+function setStatus(s){ $('#status').textContent=s; }
+render();
+
+/* expose for testing */
+window._fc = { groupRows, parseRows, repairName, folderScore, ratio };
+</script>
+</body>
+</html>
