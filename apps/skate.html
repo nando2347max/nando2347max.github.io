@@ -518,7 +518,7 @@ function mpStream(p,cb){if(!mpFB())return mpP2PStream(p,cb);var es,data={},stop=
   es.addEventListener('put',function(ev){apply(ev,false)});es.addEventListener('patch',function(ev){apply(ev,true)});es.onerror=function(){try{es.close()}catch(e){window.__hsC&&__hsC(e)}if(!stop)setTimeout(open,2500)}}open();return {close:function(){stop=true;try{es&&es.close()}catch(e){window.__hsC&&__hsC(e)}}}}
 
 /* ===== no database set? play peer-to-peer: the first player online keeps the lobby, everyone else connects to them (PeerJS, free public broker) ===== */
-var MPP={ready:null,peer:null,host:false,hc:null,conns:[],tree:{},subs:[],q:{},rid:0,ID:'nandodegroot-skate-lobby-v1'};
+var MPP={ready:null,peer:null,host:false,hc:null,conns:[],tree:{},subs:[],q:{},rid:0,ID:'nandodegroot-skate-lobby-v2'};
 function mpP2P(){if(MPP.ready)return MPP.ready;MPP.ready=new Promise(function(ok,no){function go(){mpP2PHost(ok,no)}if(window.Peer)go();else{var sc=document.createElement('script');sc.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';sc.onload=go;sc.onerror=function(){MPP.ready=null;no('nolib')};document.head.appendChild(sc)}});return MPP.ready}
 function mpP2PHost(ok,no){var p=new Peer(MPP.ID);var done=false;p.on('open',function(){done=true;MPP.peer=p;MPP.host=true;p.on('connection',function(c){if(c.metadata&&c.metadata.race){mpRaceConn(c);return}c.on('open',function(){MPP.conns.push(c)});c.on('data',function(m){mpP2PHostMsg(c,m)});c.on('close',function(){MPP.conns=MPP.conns.filter(function(x){return x!==c});MPP.subs=MPP.subs.filter(function(s){return s.c!==c})})});ok()});
  p.on('error',function(e){if(done)return;try{p.destroy()}catch(x){window.__hsC&&__hsC(x)}if(e&&e.type==='unavailable-id')mpP2PClient(ok,no);else{MPP.ready=null;no(e)}})}
