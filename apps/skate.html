@@ -627,13 +627,13 @@ var MPC={cam:null,at:0,ang:-1,sub:null,d0:0,dut:0,who:''};
 /* multiplayer: while your rival is behind you, a little live monitor bottom-left shows them skating and how far back they are */
 var MPIP={cam:null};
 function mpPip(R,S,st,xr){var G=window.__mpG,el=document.getElementById('mpPip'),os=G&&G.os,gap=os&&st?st.dist-os.d:0;
-  var on=!!(MP.room&&!MP.rp&&!MP.myOver&&!MP.done&&!MP.cine&&st&&st.go&&!st.over&&!st.spec&&G&&G.S===S&&G.g&&(G.g.visible||(typeof mpCastLive==='function'&&mpCastLive()))&&os&&gap>3);
+  var on=!!(MP.room&&!MP.rp&&!MP.myOver&&!MP.done&&!MP.cine&&st&&st.go&&!st.over&&!st.spec&&G&&G.S===S&&G.g&&(G.g.visible||(typeof mpCastLive==='function'&&mpCastLive()))&&os&&(gap>3||gap<-40));/* behind you, or far ahead of you (way faster) */
   if(!on){if(el)el.style.display='none';return}
   var cv=R.domElement,rc=cv.getBoundingClientRect(),sz=R.getSize(new THREE.Vector2()),cw=sz.x,ch=sz.y,kk=rc.width/Math.max(1,cw);if(cw<50||ch<50){if(el)el.style.display='none';return}
   var w=Math.round(Math.min(260,Math.max(140,cw*.27))),h=Math.round(w*.62),x=10,yb=58;
   if(!el){el=document.createElement('div');el.id='mpPip';el.style.cssText='position:fixed;z-index:2147482000;pointer-events:none;border:3px solid #FFE15A;border-radius:10px;box-shadow:0 0 0 2px #000,0 6px 18px rgba(0,0,0,.6);box-sizing:border-box';el.innerHTML='<div class="t" style="position:absolute;left:0;right:0;top:0;padding:3px 7px;background:linear-gradient(rgba(0,0,0,.75),rgba(0,0,0,0));color:#fff;font:800 12px system-ui,sans-serif;text-shadow:0 1px 2px #000;white-space:nowrap;overflow:hidden"></div><div class="l" style="position:absolute;right:6px;top:4px;color:#ff3b3b;font:900 10px system-ui">● LIVE</div><div class="d" style="position:absolute;left:0;right:0;bottom:0;padding:4px 7px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.8));color:#FFE15A;font:900 italic 17px Impact,\'Arial Black\',sans-serif;text-shadow:0 2px 0 #000"></div>';document.body.appendChild(el)}
   el.style.display='block';el.style.left=(rc.left+(x-3)*kk)+'px';el.style.top=(rc.top+(ch-yb-h-3)*kk)+'px';el.style.width=((w+6)*kk)+'px';el.style.height=((h+6)*kk)+'px';
-  el.querySelector('.t').textContent=(MP.oppName||'Rival').toUpperCase();el.querySelector('.d').textContent=Math.round(gap)+' m behind';
+  el.querySelector('.t').textContent=(MP.oppName||'Rival').toUpperCase();el.querySelector('.d').textContent=gap>0?Math.round(gap)+' m behind':Math.round(-gap)+' m ahead';
   /* their real screen, streamed live from their device */if(typeof mpCastLive==='function'&&mpCastLive()){if(MPV.v.parentNode!==el)el.insertBefore(MPV.v,el.firstChild);MPV.v.style.display='block';el.style.background='#000';return}if(MPV&&MPV.v)MPV.v.style.display='none';el.style.background='none';
   /* the camera rides a few metres in front of them, looking back at them as they come (3/4 view, gently floating) */
   if(!MPIP.cam)MPIP.cam=new THREE.PerspectiveCamera(42,w/h,.1,140);var C=MPIP.cam;C.aspect=w/h;C.updateProjectionMatrix();
