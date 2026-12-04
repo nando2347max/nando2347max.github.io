@@ -678,7 +678,7 @@ function mpPip(R,S,st,xr){var G=window.__mpG,el=document.getElementById('mpPip')
   if(MPIP.rd.parent!==S)S.add(MPIP.rd);var zr=z0+40;MPIP.rd.position.set(xr?xr(zr)||0:0,p.y-(os.y||0)-.02,zr);MPIP.rd.rotation.y=-Math.atan(xr?((xr(zr-1)-xr(zr+1))/2)||0:0);MPIP.rd.visible=true;
   var sp=G.sp,spo=sp?sp.material.opacity:1;if(sp)sp.material.opacity=0;
   var pr=R.getRenderTarget(),ac=R.autoClear;R.setRenderTarget(null);R.setScissorTest(true);R.setScissor(x,yb,w,h);R.setViewport(x,yb,w,h);R.autoClear=false;R.clear(true,true,false);try{R.render(S,C)}finally{MPIP.rd.visible=false;R.autoClear=ac;R.setScissorTest(false);R.setViewport(0,0,cw,ch);R.setRenderTarget(pr);if(sp)sp.material.opacity=spo}}
-function mpCine(st,dt,cam){var SPRP=!!(window.SPR&&SPR.rp&&st&&st.spec&&!MP.room);if(!SPRP){if(MP.ctx&&MP.ctx.getSt&&MP.ctx.getSt()!==st)return null;if(!MP.room||!st||!st.spec||!(MP.rp||(MP.myOver&&!MP.done))){MP.cine=0;MPC.ang=-1;MPC.who='';return null}}
+function mpCine(st,dt,cam){if(MPC.fovW!=null&&MPC.cam){MPC.cam.fov=MPC.fovW;MPC.fovW=null}var SPRP=!!(window.SPR&&SPR.rp&&st&&st.spec&&!MP.room);if(!SPRP){if(MP.ctx&&MP.ctx.getSt&&MP.ctx.getSt()!==st)return null;if(!MP.room||!st||!st.spec||!(MP.rp||(MP.myOver&&!MP.done))){MP.cine=0;MPC.ang=-1;MPC.who='';return null}}
   var c=SPRP?(window.__skCtx||{}):(MP.ctx||{}),xr=c.xr,G=window.__mpG,me=c.B&&c.B.visible?{o:c.B,P:c.PB,n:'YOU'}:null,op=!SPRP&&G&&G.g&&G.g.visible&&G.S===c.S?{o:G.g,P:G.P,n:(MP.oppName||'Rival').replace(/</g,'').toUpperCase()}:null;
   if(!me&&!op){MP.cine=0;return null}MP.cine=1;
   if(!MPC.cam)MPC.cam=new THREE.PerspectiveCamera(60,cam.aspect,.05,cam.far||700);var C=MPC.cam;
@@ -698,7 +698,7 @@ function mpCine(st,dt,cam){var SPRP=!!(window.SPR&&SPR.rp&&st&&st.spec&&!MP.room
    var asT=cam.aspect||1.78;if(asT<1.7){var wT=Math.tan(C.fov*Math.PI/360)*1.78/asT,fT=Math.min(wT,Math.tan(34*Math.PI/180));C.fov=Math.max(C.fov,2*Math.atan(fT)*180/Math.PI);var eT=Math.min(1.8,wT/Math.tan(C.fov*Math.PI/360));if(eT>1.01)lo=[ll[0]+(lo[0]-ll[0])*eT,ll[1]+(lo[1]-ll[1])*Math.min(eT,1.4),ll[2]+(lo[2]-ll[2])*eT]}
    var Wt=function(v){return new THREE.Vector3(p.x+v[0]*vx+v[1]*ux,p.y+v[0]*vy+v[1]*uy,p.z+v[2])},cp=Wt(lo);
    /* face close-up: aimed at the real head, from the front */if(tk===3&&S0.P&&S0.P.nm&&S0.P.nm.by&&S0.P.nm.by.Head){var hw=S0.P.nm.by.Head.getWorldPosition(new THREE.Vector3());cp=hw.clone().add(new THREE.Vector3(vx*.3*sd+ux*.04,vy*.3*sd+uy*.04,-1.15));ll=null;var hl=hw}cp.x=Math.max(-TN.h+.35,Math.min(TN.h-.35,cp.x));cp.y=TN.cy+Math.max(-TN.h+.3,Math.min(TN.h-.3,cp.y-TN.cy));
-   C.aspect=cam.aspect;C.near=.05;C.far=cam.far||700;C.updateProjectionMatrix();C.position.copy(cp);C.up.set(ux,uy,0);C.lookAt(ll?Wt(ll):hl);C.updateMatrixWorld();try{window.__SKFOC=Math.max(1,C.position.distanceTo(p))}catch(e){}return C}
+   C.aspect=cam.aspect;C.near=.05;C.far=cam.far||700;if(window.__vfxFish){MPC.fovW=C.fov;C.fov=Math.min(118,C.fov*1.75)}C.updateProjectionMatrix();C.position.copy(cp);C.up.set(ux,uy,0);C.lookAt(ll?Wt(ll):hl);C.updateMatrixWorld();try{window.__SKFOC=Math.max(1,C.position.distanceTo(p))}catch(e){}return C}
   var z=S0.o.position.z,ls=typeof xr==='function'?p.x-xr(z):0,sx=function(w){return (MPC.side||1)*w-ls},dd=(st.dist||0)-z;if(MPC.d0==null)MPC.d0=dd;var el=Math.max(0,dd-MPC.d0),t=st.t||0,a=MPC.ang,o,l,roll=0,rot=true,air=(st.y||0)>1.6;
   if(air&&a!==1&&a!==3){a=MPC.ang=1}if(a===7&&((st.sl||0)>0||(st.dkW||0)>.1||st.gr||st.flip)){a=MPC.ang=1}/* face close-ups only while just riding (ducking/grinding/flipping turns the body away) */
   if(a===0){C.fov=95;o=[.75,.3,2.2];l=[0,.85,-2];roll=Math.sin(t*7)*.025}
@@ -723,7 +723,7 @@ function mpCine(st,dt,cam){var SPRP=!!(window.SPR&&SPR.rp&&st&&st.spec&&!MP.room
   if(o&&l&&a!==3&&a!==5&&Math.hypot(o[0]-l[0],o[2]-l[2])<7&&o[2]>Math.min(l[2],0))o=[o[0],o[1],Math.min(l[2],0)-(o[2]-Math.min(l[2],0))];
   var asp=cam.aspect||1.78;if(o&&l&&asp<1.7){var want=Math.tan(C.fov*Math.PI/360)*1.78/asp,fv=Math.min(want,Math.tan(34*Math.PI/180));C.fov=Math.max(C.fov,2*Math.atan(fv)*180/Math.PI);var ex=Math.min(1.8,want/Math.tan(C.fov*Math.PI/360));if(ex>1.01)o=[l[0]+(o[0]-l[0])*ex,l[1]+(o[1]-l[1])*Math.min(ex,1.4),l[2]+(o[2]-l[2])*ex]}
   if(rot&&typeof xr==='function'){var hd=-Math.atan((xr(z-4)-xr(z))/4),ch=Math.cos(hd),sh=Math.sin(hd),rt=function(v){return [v[0]*ch+v[2]*sh,v[1],-v[0]*sh+v[2]*ch]};o=rt(o);l=rt(l)}
-  C.aspect=cam.aspect;C.near=.05;C.far=cam.far||700;C.updateProjectionMatrix();C.position.set(p.x+o[0],p.y+o[1],p.z+o[2]);try{var __yr=(typeof yr==='function')?yr:(typeof MP!=='undefined'&&MP.ctx&&MP.ctx.yr);if(__yr){var __gy=__yr(C.position.z)+.3;if(C.position.y<__gy&&p.y>__yr(0)-1.5)C.position.y=__gy}}catch(e){window.__hsC&&__hsC(e)}C.up.set(0,1,0);C.lookAt(p.x+l[0],p.y+l[1],p.z+l[2]);if(roll)C.rotateZ(roll);C.updateMatrixWorld();
+  C.aspect=cam.aspect;C.near=.05;C.far=cam.far||700;if(window.__vfxFish){MPC.fovW=C.fov;C.fov=Math.min(118,C.fov*1.75)}C.updateProjectionMatrix();C.position.set(p.x+o[0],p.y+o[1],p.z+o[2]);try{var __yr=(typeof yr==='function')?yr:(typeof MP!=='undefined'&&MP.ctx&&MP.ctx.yr);if(__yr){var __gy=__yr(C.position.z)+.3;if(C.position.y<__gy&&p.y>__yr(0)-1.5)C.position.y=__gy}}catch(e){window.__hsC&&__hsC(e)}C.up.set(0,1,0);C.lookAt(p.x+l[0],p.y+l[1],p.z+l[2]);if(roll)C.rotateZ(roll);C.updateMatrixWorld();
   try{var fq=p.clone();fq.y+=1;window.__SKFOC=Math.max(1,C.position.distanceTo(fq))}catch(e){window.__hsC&&__hsC(e)}return C}
 /* ===== solo replay, the same way as the multiplayer one: your run is recorded as positions (30 per second, tiny),
    then played back live in the game with the multiplayer cinematic cameras (side tracking, low dutch, overhead,
@@ -752,7 +752,7 @@ function spUi(st){spBtn(false)}
 /* "Make your video": pick a look (filter), then the run plays back with the moving replay cameras and is filmed with that look.
    A mixing canvas copies every game frame, adds the filter and its overlays (grain, scanlines, vignette, bars, VHS stamp),
    shows it on screen during the replay and is what gets recorded. */
-var VFX={none:{n:'NO FILTER',e:'✨',css:''},vhs:{n:'VHS',e:'\u{1F4FC}',css:'saturate(1.4) contrast(1.12) blur(.5px)'},film:{n:'FILM',e:'\u{1F39E}',css:'sepia(.28) contrast(1.15) saturate(1.1)'},bw:{n:'BLACK & WHITE',e:'\u{1F5A4}',css:'grayscale(1) contrast(1.35) brightness(1.05)'},dream:{n:'DREAMY GLOW',e:'\u{1F496}',css:'saturate(1.25) brightness(1.05)'},comic:{n:'COMIC',e:'\u{1F4A5}',css:'contrast(1.6) saturate(1.9)'}};
+var VFX={none:{n:'NO FILTER',e:'✨',css:''},vhs:{n:'VHS',e:'\u{1F4FC}',css:'saturate(1.4) contrast(1.12) blur(.5px)'},film:{n:'FILM',e:'\u{1F39E}',css:'sepia(.28) contrast(1.15) saturate(1.1)'},bw:{n:'BLACK & WHITE',e:'\u{1F5A4}',css:'grayscale(1) contrast(1.35) brightness(1.05)'},dream:{n:'DREAMY GLOW',e:'\u{1F496}',css:'saturate(1.25) brightness(1.05)'},comic:{n:'COMIC',e:'\u{1F4A5}',css:'contrast(1.6) saturate(1.9)'},fish:{n:'FISHEYE',e:'\u{1F41F}',css:''}};
 function spMakeVideo(){var c=window.__skCtx;if(!c||SPR.rp||SPR.rec.length<30||document.getElementById('vfxPick'))return;
  var ov=document.createElement('div');ov.id='vfxPick';ov.style.cssText='position:fixed;inset:0;z-index:2147482650;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:14px;box-sizing:border-box';
  var h='<div style="background:#14141A;border:3px solid #000;box-shadow:6px 6px 0 #000;padding:16px;max-width:420px;width:100%;text-align:center"><div style="font:900 italic 22px Impact,Arial Black,sans-serif;color:#FFE15A;letter-spacing:.05em;margin-bottom:4px">\u{1F3AC} MAKE YOUR VIDEO</div><div style="font:600 13px Barlow,system-ui,sans-serif;color:#ccc;margin-bottom:12px">Pick a look. Your run plays back with moving cinematic cameras and gets filmed.</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">';
@@ -761,8 +761,27 @@ function spMakeVideo(){var c=window.__skCtx;if(!c||SPR.rp||SPR.rec.length<30||do
  ['pointerdown','touchstart','touchend','mousedown','keydown'].forEach(function(ev){ov.addEventListener(ev,function(e){e.stopPropagation()})});
  ov.onclick=function(e){e.stopPropagation();var b=e.target.closest&&e.target.closest('button');if(!b)return;var f=b.getAttribute('data-f');ov.remove();if(f)spRecordWith(f)};document.body.appendChild(ov)}
 function vfxNoise(){var n=VFX._nz;if(!n){n=VFX._nz=document.createElement('canvas');n.width=n.height=128}var x=n.getContext('2d'),d=x.createImageData(128,128);for(var i=0;i<d.data.length;i+=4){var v=Math.random()*255;d.data[i]=d.data[i+1]=d.data[i+2]=v;d.data[i+3]=255}x.putImageData(d,0,0);return n}
+/* FISHEYE like a skate-video fisheye lens: strong barrel bulge, round image with black corners, rainbow fringe at the edge (a small WebGL pass over the game picture). The replay cameras also go wider while it is on */
+function vfxFish(cv,gc){var g=null;try{g=cv.getContext('webgl',{premultipliedAlpha:false,preserveDrawingBuffer:true})}catch(e){}if(!g)return null;
+ var vs='attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}',
+  fs='precision mediump float;varying vec2 v;uniform sampler2D t;uniform float a;'+
+  'vec2 bend(vec2 q,float k){float r=length(q);if(r<1e-4)return q;return q/r*(tan(min(r*k,1.45))/tan(k));}'+
+  'vec3 tap(vec2 d){vec2 u=d*vec2(1.,a)*.5+.5;if(u.x<0.||u.x>1.||u.y<0.||u.y>1.)return vec3(0.);return texture2D(t,u).rgb;}'+
+  'void main(){vec2 q=(v-.5)*2.;q.x*=a;vec2 n=q/(a*.985);float r=length(n);'+
+  'vec2 d=bend(n,1.15);float ca=.018*r*r;'+
+  'vec3 c=vec3(tap(d*(1.+ca)).r,tap(d).g,tap(d*(1.-ca)).b);'+
+  'c*=mix(.7,1.,smoothstep(1.,.6,r));'+
+  'float m=1.-smoothstep(.975,1.,r);gl_FragColor=vec4(c*m,1.);}';
+ function sh(t,src){var o=g.createShader(t);g.shaderSource(o,src);g.compileShader(o);return o}
+ var pr=g.createProgram();g.attachShader(pr,sh(g.VERTEX_SHADER,vs));g.attachShader(pr,sh(g.FRAGMENT_SHADER,fs));g.linkProgram(pr);if(!g.getProgramParameter(pr,g.LINK_STATUS))return null;g.useProgram(pr);
+ var bf=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,bf);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),g.STATIC_DRAW);var lp=g.getAttribLocation(pr,'p');g.enableVertexAttribArray(lp);g.vertexAttribPointer(lp,2,g.FLOAT,false,0,0);
+ var tx=g.createTexture();g.bindTexture(g.TEXTURE_2D,tx);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,true);[g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T].forEach(function(w){g.texParameteri(g.TEXTURE_2D,w,g.CLAMP_TO_EDGE)});g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);
+ var ua=g.getUniformLocation(pr,'a'),on=true;window.__vfxFish=1;
+ function draw(){if(!on)return;requestAnimationFrame(draw);try{g.viewport(0,0,cv.width,cv.height);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,gc);g.uniform1f(ua,cv.width/cv.height);g.drawArrays(g.TRIANGLE_STRIP,0,4)}catch(e){window.__hsC&&__hsC(e)}}draw();
+ return{cv:cv,stop:function(){on=false;window.__vfxFish=0;try{var lx=g.getExtension('WEBGL_lose_context');if(lx)lx.loseContext()}catch(e){}cv.remove()}}}
 function vfxStart(f){var c=window.__skCtx,gc=c.R.domElement,host=gc.parentNode,cv=document.createElement('canvas'),k=Math.min(1,(((navigator.maxTouchPoints||0)>0)?720:1280)/Math.max(1,Math.max(gc.width,gc.height)));cv.width=Math.round(gc.width*k);cv.height=Math.round(gc.height*k);
  cv.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;z-index:4;pointer-events:none';if(getComputedStyle(host).position==='static')host.style.position='relative';host.appendChild(cv);
+ if(f==='fish'){var fv=vfxFish(cv,gc);if(fv)return fv}
  var x=cv.getContext('2d'),F=VFX[f]||VFX.none,fr=0,W=cv.width,H=cv.height,on=true,sl=null,day=new Date(),stamp=('0'+day.getDate()).slice(-2)+'-'+('0'+(day.getMonth()+1)).slice(-2)+'-'+day.getFullYear();
  if(f==='vhs'){sl=document.createElement('canvas');sl.width=4;sl.height=4;var s2=sl.getContext('2d');s2.fillStyle='rgba(0,0,0,.35)';s2.fillRect(0,0,4,2)}
  function draw(){if(!on)return;requestAnimationFrame(draw);fr++;try{
