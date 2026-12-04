@@ -555,7 +555,7 @@ function mpLobby(ctx){if(document.getElementById('mpL'))return;var d=document.cr
   d.querySelector('.go').onclick=go;d.querySelector('.nm').onkeydown=function(e){if(e.key==='Enter')go()};d.querySelector('.cl').onclick=function(){d.remove()};setTimeout(function(){d.querySelector('.nm').focus()},50);return}
  mpJoin(ctx,d)}
 function mpBeat(){var t0=Date.now();return mpReq('PUT','lobby/'+MP.id,{n:MP.name,t:{'.sv':'timestamp'},w:mpCk(),s:MP.room?'race':'lobby'}).then(function(r){if(r&&typeof r.t==='number')MP.off=r.t-(t0+Date.now())/2})}
-function mpJoin(ctx,d){d=d||document.createElement('div');d.id='mpL';if(!d.parentNode)document.body.appendChild(d);MP.ctx=ctx;
+function mpJoin(ctx,d){mpQuietNow();d=d||document.createElement('div');d.id='mpL';if(!d.parentNode)document.body.appendChild(d);MP.ctx=ctx;
  d.innerHTML=mpCss()+'<div class="mpw"><h2>\u{1F465} LOBBY</h2><p>You are online as <b style="color:#FFE15A">'+MP.name.replace(/</g,'')+'</b>. Tap <b>Race</b> next to someone to challenge them.</p>'+mpWhoHtml()+mpLastHtml()+'<div class="invs"></div><div class="list"><p>Looking for players…</p></div><div style="display:flex;gap:8px;margin-top:14px"><button class="cl" style="flex:1">✕ Leave lobby</button></div></div>';mpLastBind(d);mpWhoBind(d);
  mpBeat();clearInterval(MP.hb);MP.hb=setInterval(mpBeat,8000);
  if(MP.lobby)MP.lobby.close();MP.lobby=mpStream('lobby',function(all){MP.all=all;mpList(d)});
@@ -574,6 +574,9 @@ function mpInvs(d){var box=d.querySelector('.invs');if(!box)return;var iv=MP.inv
 /* the race */
 /* both racers choose the level together: same pick = that level, different picks = a fair coin flip (the same on both screens) */
 var MPLV=[['city','CITY','\u{1F3D9}\uFE0F'],['zombie','ZOMBIE TOWN','\u{1F9DF}'],['desert','DESERT','\u{1F3DC}\uFE0F'],['sky','SKY FALL','\u2601\uFE0F']];
+/* multiplayer: no song (and no skating) while you are in the lobby, choosing the level or counting down. The music starts at GO, together */
+window.__mpQuiet=function(){try{if(document.getElementById('mpL')&&document.getElementById('mpL').style.display!=='none')return true;if(MP.room&&!MP.rp&&!MP.done&&(MP.picking||!MP.goDone))return true}catch(e){}return false};
+function mpQuietNow(){try{if(typeof rock==='function')rock(false)}catch(e){}try{window.__hsThemeStop&&__hsThemeStop()}catch(e){}}
 function mpAbort(t,sub){MP.aborting=1;MP.done=1;try{var c=MP.ctx;if(c&&c.getSt){var s9=c.getSt();s9.go=false}}catch(e){}mpBig(t,sub);try{mpReq('PATCH','rooms/'+MP.room+'/p/'+MP.id,{left:1,o:1})}catch(e){}setTimeout(function(){mpBig(null);MP.aborting=0;var ctx=MP.ctx;mpEnd();try{if(ctx&&ctx.prepRace)ctx.prepRace()}catch(e){}mpLobby(ctx)},2600)}
 function mpLvName(k){for(var i=0;i<MPLV.length;i++)if(MPLV[i][0]===k)return MPLV[i][1];return String(k||'').toUpperCase()}
 function mpLvPick(m){var room=m.room;MP.picking=1;MP.lvGo=0;var o=document.getElementById('mpLv');if(o)o.remove();o=document.createElement('div');o.id='mpLv';o.style.cssText='position:fixed;inset:0;z-index:2147482600;display:flex;align-items:center;justify-content:center;background:rgba(8,8,14,.88);color:#fff;font:15px system-ui,sans-serif;padding:16px';document.body.appendChild(o);
@@ -585,7 +588,7 @@ function mpLvPick(m){var room=m.room;MP.picking=1;MP.lvGo=0;var o=document.getEl
    /* load the chosen level (restarts the game scene with the same skater), then line up for the start */
    if(window.LVL!==g.lv&&typeof window.__skPickW==='function'){try{window.__skPickW(mpCk())}catch(e){window.__hsC&&__hsC(e)}var n=0,iv=setInterval(function(){n++;var c=window.__skCtx;if((c&&c!==MP.ctx&&window.LVL===g.lv)||n>60){clearInterval(iv);if(c)MP.ctx=c;try{if(c&&c.prepRace)c.prepRace()}catch(e){window.__hsC&&__hsC(e)}MP.picking=0}},150)}else MP.picking=0};
  if(MP.lvS)MP.lvS.close();MP.lvS=mpStream('rooms/'+room+'/lv',function(a){data=a||{};if(mine)data[MP.id]=mine;if(data.go)apply(data.go);else{draw();decide()}});draw()}
-function mpRaceStart(m){var d=document.getElementById('mpL');if(d)d.remove();mpBig(null);var r0=document.getElementById('mpR');if(r0)r0.remove();mpRpBtn(false);
+function mpRaceStart(m){mpQuietNow();var d=document.getElementById('mpL');if(d)d.remove();mpBig(null);var r0=document.getElementById('mpR');if(r0)r0.remove();mpRpBtn(false);
  MP.leftShown=0;MP.leftR=0;MP.room=m.room;MP.opp=m.opp;MP.oppName=m.on||'Rival';MP.oppW=m.ow||'n';MP.start=m.start;MP.os=null;MP.osT=0;MP.done=0;MP.myOver=0;MP.myD=0;MP.myC=0;MP.gs=null;MP.ov=0;MP.ld=null;MP.mv=0;MP.rec=[];MP.recT=0;MP.rp=null;MP.reSent=0;MP.again={};MP.res=null;MP.goDone=0;MP.passed=0;mpBeat();
  if(MP.ag){MP.ag.close();MP.ag=null}
  if(window.__skCtx)MP.ctx=window.__skCtx;MP.rob=null;MP.robT=0;MP.dlT=0;MP.lastDl=0;MP.lastOb=0;MP.lbP=null;mpVidClear();if(MP.rs)MP.rs.close();MP.rs=mpStream('rooms/'+m.room+'/p/'+m.opp,function(s){if(MP.dlOk&&Date.now()-(MP.dlT||0)<700)return;mpRecvState(s)});if(MP.obS)MP.obS.close();MP.obS=mpStream('rooms/'+m.room+'/ob/'+m.opp,function(o){if(MP.dlOk&&Date.now()-(MP.dlT||0)<700)return;mpRecvOb(o)});mpLinkStart();
@@ -605,7 +608,7 @@ function mpFrame(st,dt){if(!MP.room)return;if(MP.lbP&&MP.done&&!MP.rp&&Date.now(
  /* you must really be in the race together: no sign of your rival after the start, or not in the same level = the race stops and you both go back to the lobby */
  if(!MP.done&&!MP.aborting&&left<=0){var nw2=mpNow();if(!MP.os&&nw2-MP.start>8000){mpAbort('NO CONNECTION','Could not reach '+nm+'. Back to the lobby…');return}if(MP.os&&(MP.os.left||(MP.osT&&Date.now()-MP.osT>9000))&&!MP.myOver){mpAbort(nm.toUpperCase()+' LEFT',nm+' is not in the race anymore. Back to the lobby…');return}if(MP.os&&MP.os.lv&&window.LVL&&MP.os.lv!==window.LVL){mpAbort('NOT THE SAME LEVEL','You and '+nm+' were not in the same level. Back to the lobby…');return}}
  if(left>0){mpBig(Math.ceil(left)+'','Race vs '+nm);st.go=false;return}
- if(!MP.goDone){MP.goDone=1;mpBig('GO!');setTimeout(function(){if(!MP.done)mpBig(null)},700);if(c.go)c.go()}
+ if(!MP.goDone){MP.goDone=1;try{if(typeof M!=='undefined'&&!M.mute&&typeof rock==='function')rock(true)}catch(e){}mpBig('GO!');setTimeout(function(){if(!MP.done)mpBig(null)},700);if(c.go)c.go()}
  if(st.over&&!MP.myOver&&!st.spec&&(!(st.kc&&st.keys>0)||st.t-st.ot>4)){MP.myOver=1;MP.myD=st.dist;MP.myC=st.coins||0}
  if(!MP.myOver&&!st.spec){var mv=(st.dist-(MP.ld==null?st.dist:MP.ld))/Math.max(dt,1e-3);MP.ld=st.dist;MP.mv=MP.mv*.8+mv*.2}
  var gs=mpSmooth(dt),stale=(MP.os&&MP.os.left)||(MP.osT?Date.now()-MP.osT>9000:(now-MP.start>15000));
@@ -1250,7 +1253,7 @@ var SKPL={bag:[],last:null};function skPlNext(){var all=['orig','music/hs-song1.
 /* pause menu: skip to the next song of the shuffled playlist (it keeps playing when you resume) */
 function skipSong(btn){try{if(M.mute){M.mute=false;var bm=document.getElementById('bm');if(bm)bm.textContent='\u266B On'}var au=M.au;if(au&&M.cur==='s'){au.src=skPlNext();au.currentTime=0;var q=au.play();if(q&&q.catch)q.catch(function(e){window.__hsC&&__hsC(e,1)})}else{rock(false);M.cur='s';rock(true)}
  var nm=String((M.au&&M.au.src)||'').match(/hs-song(\d)/),lab=nm?'SONG '+(+nm[1]+1):'THEME';if(btn){btn.textContent='\u23ED NOW: '+lab;clearTimeout(btn._t);btn._t=setTimeout(function(){btn.textContent='\u23ED NEXT SONG'},2200)}}catch(e){window.__hsC&&__hsC(e)}}
-function rock(on){if(on&&(window.__replay||window.__skMenuOn||window.__skIntroOn))return;if(!on){ckStop(0);M.on=0;if(M.src){try{M.src.stop()}catch(e){window.__hsC&&__hsC(e)}M.src=null}M.au=null;return}
+function rock(on){if(on&&(window.__replay||window.__skMenuOn||window.__skIntroOn||(window.__mpQuiet&&window.__mpQuiet())))return;if(!on){ckStop(0);M.on=0;if(M.src){try{M.src.stop()}catch(e){window.__hsC&&__hsC(e)}M.src=null}M.au=null;return}
 /* the music plays as a normal audio track (works on iPhones too, also with the silent switch on); browsers only start it after a tap */
 if(M.on){if(ckOn())return;if(M.au&&M.au.paused){var q0=M.au.play();if(q0&&q0.catch)q0.catch(function(e){window.__hsC&&__hsC(e,1)})}return}M.on=1;var w=M.cur||'p';
 try{var au=new Audio(w==='s'?skPlNext():murl(w));au.loop=w!=='s';au.volume=.7;if(w==='s')au.onended=function(){if(M.au!==au)return;au.src=skPlNext();var q2=au.play();if(q2&&q2.catch)q2.catch(function(e){window.__hsC&&__hsC(e,1)})};au.setAttribute('playsinline','');M.au=au;musRoute(au);M.mfd=1;M.src={stop:function(){try{au.pause()}catch(e){window.__hsC&&__hsC(e)}}};if(ckOn())return;var q=au.play();if(q&&q.catch)q.catch(function(){if(M.au===au){M.on=0;M.src=null;M.au=null}})}catch(e){M.on=0}}
@@ -2853,7 +2856,7 @@ function adopt(o){var v=o.querySelector('video'),b=o.querySelector('.snd');windo
   document.addEventListener('keydown',function k(e){if(!o.parentNode){document.removeEventListener('keydown',k,true);return}e.preventDefault();e.stopPropagation();skip()},true);
   if(window.__hsSkipReq)skip()}
 var was=false;
-function tick(force){/* never the home-screen song during a replay or while a video is being made */var on=menuOn()&&!window.__skIntroOn&&!document.getElementById('hsIntro')&&!window.__skReplayOn;if(window.__skReplayOn&&theme&&!theme.paused)theme.pause();
+function tick(force){/* never the home-screen song during a replay or while a video is being made */var on=menuOn()&&!window.__skIntroOn&&!document.getElementById('hsIntro')&&!window.__skReplayOn&&!(window.__mpQuiet&&window.__mpQuiet());if(window.__skReplayOn&&theme&&!theme.paused)theme.pause();
   if(menuOn()&&!shown){showIntro();return}
   window.__skMenuOn=on?1:0;
   if(on){stopGameMusic();if(!theme){theme=new Audio(SONG);theme.loop=true;theme.volume=.75;theme.setAttribute('playsinline','')}
