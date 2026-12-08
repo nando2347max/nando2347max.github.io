@@ -26,6 +26,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;padding:0 m
 body.tlm .screen{--mh:52vh}
 .screen.drag{outline:2px dashed var(--ember);outline-offset:-8px}
 .cvw{position:relative;line-height:0}
+.cvw.checker{background:repeating-conic-gradient(#3b3b3b 0 25%,#262626 0 50%) 0 0/24px 24px}
+.cvw.black{background:#000}
+dialog video.alpha{background:repeating-conic-gradient(#3b3b3b 0 25%,#262626 0 50%) 0 0/24px 24px}
 #cv{display:block;max-width:100%;max-height:var(--mh);width:auto;height:auto}
 #ov{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 #ov.dragging{cursor:grabbing}
@@ -222,6 +225,7 @@ dialog .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:cent
 
     <div class="grp">
       <h2>Frame</h2>
+      <div class="row2"><span class="lbl">Background</span><div class="seg" id="bg"><button data-v="video" aria-pressed="true">Video</button><button data-v="checker" aria-pressed="false">Transparent</button><button data-v="black" aria-pressed="false">Black</button></div></div>
       <div class="seg" id="layout"><button data-v="0" aria-pressed="true">Video full frame</button><button data-v="1" aria-pressed="false">Band under video</button></div>
       <div class="seg" id="aspect">
         <button data-v="16:9" aria-pressed="true">16:9</button><button data-v="9:16" aria-pressed="false">9:16</button>
@@ -274,7 +278,7 @@ dialog .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:cent
 const $=s=>document.querySelector(s);
 const cv=$('#cv'),ov=$('#ov'),octx=ov.getContext('2d'),msg=$('#msg');
 const say=t=>{msg.textContent=t};
-const gl=cv.getContext('webgl2',{antialias:true,alpha:false,depth:true});
+const gl=cv.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true,depth:true});
 if(!gl){say('This browser has no WebGL2, so the visualizer cannot run here.');throw 0}
 const hasF=!!gl.getExtension('EXT_color_buffer_float');
 
@@ -569,15 +573,15 @@ function frame(now){
    gl.bindVertexArray(quad);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);ffirst=false;fcur=nx}
   if(!v)w.fillTex=fbs[fcur].t;else w.fillTex=w.tex}
  // composite footage
- gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);
+ const showVid=S.bg==='video';gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,showVid?1:0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.disable(gl.DEPTH_TEST);
  const rect=S.layout?[0,.34,1,1]:[0,0,1,1];const vs=cover(vw,vh,W*(rect[2]-rect[0]),H*(rect[3]-rect[1]));
  gl.useProgram(PC.p);tx(PC.u.uVid,1,vidTex);gl.uniform4f(PC.u.uRect,...rect);gl.uniform2f(PC.u.uVS,...vs);gl.uniform1f(PC.u.uHas,vc?1:0);
- gl.bindVertexArray(quad);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+ if(showVid){gl.bindVertexArray(quad);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
  // waves
  const asp=W/H,visH=2*CAMD*Math.tan(FOV/2),visW=visH*asp;
  const P=persp(FOV,asp,.1,40),PV=mul(P,tr(0,0,-CAMD));
  gl.useProgram(PM.p);const m=PM.u;gl.bindVertexArray(mvao);gl.bindBuffer(gl.ARRAY_BUFFER,mb);
- tx(m.uVid,1,vidTex);gl.uniform4f(m.uVM,...VM);gl.uniform3f(m.uEye,0,0,CAMD);gl.uniform1f(m.uHasV,vc?1:0);
+ tx(m.uVid,1,vidTex);gl.uniform4f(m.uVM,...VM);gl.uniform3f(m.uEye,0,0,CAMD);gl.uniform1f(m.uHasV,vc&&showVid?1:0);
  for(const w of lanes)w._vis=false;
  for(const w of waves){const A=laneById(w.src)||NOAUD;const V=curV(w);
   const Hh=V.h*visH*.5,Wd=Math.min(visW,visH*2.6)*.94*V.s,dSlab=w.depth*visH*.25;
@@ -591,7 +595,7 @@ function frame(now){
   let ext=1e-3;for(let i=0;i<NC;i++)ext=Math.max(ext,top[i],-bot[i]);gl.uniform1f(m.uHh,ext);gl.uniform1f(m.uEnv,env?1:0);gl.uniform1f(m.uLit,w.lit?1:0);gl.uniform4f(m.uWin,...winOf(w._M,Wd,Hh,d,1));gl.uniform1f(m.uPal,w.pal);gl.uniform1f(m.uFoot,w.foot);
   if(w.refl){let lo=0;for(let i=0;i<NC;i++)lo=Math.min(lo,bot[i]);
    const Mr=mul(tr(X,Y+lo*2-Hh*.08,Z),mul(scl(1,-1,1),mul(rz(-roll),mul(rx(-tilt),ry(yaw)))));
-   gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+   gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
    const PMr=mul(PV,Mr);gl.uniform4f(m.uWin,...winOf(PMr,Wd,Hh,d,-1));gl.uniformMatrix4fv(m.uM,false,Mr);gl.uniformMatrix4fv(m.uMVP,false,PMr);gl.uniform1f(m.uAlpha,.2);gl.drawArrays(gl.TRIANGLES,0,nv);gl.disable(gl.BLEND)}
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
   gl.uniform4f(m.uWin,...winOf(w._M,Wd,Hh,d,1));gl.uniformMatrix4fv(m.uM,false,M);gl.uniformMatrix4fv(m.uMVP,false,w._M);gl.uniform1f(m.uAlpha,1);gl.drawArrays(gl.TRIANGLES,0,nv)}
@@ -644,7 +648,7 @@ ov.addEventListener('wheel',e=>{if(!selWave||!selWave._vis)return;e.preventDefau
 const toolsEl=$('#tools');toolsEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tool=b.dataset.v;for(const x of toolsEl.children)x.setAttribute('aria-pressed',x===b)});
 
 /* ================= panel ================= */
-const S={layout:0,fmt:'mp4'};
+const S={layout:0,fmt:'mp4',bg:'video'};
 function seg(id,fn){const el=$('#'+id);el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of el.children)x.setAttribute('aria-pressed',x===b);fn(b.dataset.v)})}
 const setSeg=(id,v)=>{for(const x of $('#'+id).children)x.setAttribute('aria-pressed',x.dataset.v===String(v))};
 const fmtN=(el)=>{const st=+el.step;const v=+el.value;return st>=1?String(Math.round(v)):v.toFixed(2).replace(/^(-?)0\./,'$1.')};
@@ -652,6 +656,8 @@ for(const el of document.querySelectorAll('input[type=range]')){const o=el.nextE
 const setRange=(id,v)=>{const el=$('#'+id);el.value=v;R[id]=+el.value;const o=el.nextElementSibling;if(o&&o.tagName==='OUTPUT')o.textContent=fmtN(el)};
 seg('view',v=>{document.body.classList.toggle('tlm',v==='1');tlDirty=true});
 seg('layout',v=>{S.layout=+v});
+function setBg(v){S.bg=v;setSeg('bg',v);const w=$('.cvw');w.classList.toggle('checker',v==='checker');w.classList.toggle('black',v==='black');updExpNote()}
+seg('bg',v=>{setBg(v);commit()});
 seg('aspect',v=>setAspect(v));
 seg('fmt',v=>{S.fmt=v});
 $('#fs').addEventListener('click',()=>{try{document.fullscreenElement?document.exitFullscreen():$('#screen').requestFullscreen()}catch(e){}});
@@ -903,7 +909,7 @@ async function saveProject(){
  for(const id of used){const m=media[id];if(!m)continue;let b=m.blob;if(!b){try{b=await(await fetch(m.url)).blob();m.blob=b}catch(e){continue}}
   const file='media/'+m.id+'-'+m.name.replace(/[^\w.\-]+/g,'_');files.push({name:file,blob:b});total+=b.size;ml.push({id:m.id,kind:m.kind,name:m.name,dur:m.dur,type:b.type,file})}
  if(total>3.9e9){say('The media is over 4 GB, too big for one project file. Trim or swap the largest video.');return}
- const P={app:'nandamp',version:1,uid,state:JSON.parse(snap()),media:ml,settings:{aspect:S.aspect,layout:S.layout,fmt:S.fmt,font:$('#tFont').value,tY:R.tY,tSize:R.tSize,tFill:R.tFill,tGlow:R.tGlow}};
+ const P={app:'nandamp',version:1,uid,state:JSON.parse(snap()),media:ml,settings:{bg:S.bg,aspect:S.aspect,layout:S.layout,fmt:S.fmt,font:$('#tFont').value,tY:R.tY,tSize:R.tSize,tFill:R.tFill,tGlow:R.tGlow}};
  files.unshift({name:'project.json',blob:new Blob([JSON.stringify(P)],{type:'application/json'})});
  const zip=await makeZip(files);
  try{await saveBlob('nandamp-3d-waves-project.zip',zip);say('Project saved ('+(zip.size/1e6).toFixed(1)+' MB).')}
@@ -920,7 +926,7 @@ async function openProject(f){say('Opening '+f.name+'…');pause();const ent={};
  for(const mm of P.media||[]){const b=ent[mm.file];if(!b)continue;const blob=new Blob([b],{type:mm.type||''});media[mm.id]={id:mm.id,kind:mm.kind,name:mm.name,dur:mm.dur,url:URL.createObjectURL(blob),blob,peaks:null};mx=Math.max(mx,mm.id)}
  for(const l of P.state.lanes)mx=Math.max(mx,l.id);for(const c of P.state.clips)mx=Math.max(mx,c.id);uid=Math.max(uid,mx+1);
  restore(JSON.stringify(P.state));
- const st=P.settings||{};if(st.aspect){setAspect(st.aspect);setSeg('aspect',st.aspect)}S.layout=st.layout||0;setSeg('layout',S.layout);if(st.fmt){S.fmt=st.fmt;setSeg('fmt',st.fmt)}
+ const st=P.settings||{};if(st.aspect){setAspect(st.aspect);setSeg('aspect',st.aspect)}S.layout=st.layout||0;setSeg('layout',S.layout);setBg(st.bg||'video');if(st.fmt){S.fmt=st.fmt;setSeg('fmt',st.fmt)}
  if(st.font)$('#tFont').value=st.font;for(const k of['tY','tSize','tFill','tGlow'])if(st[k]!=null)setRange(k,st[k]);tKey='';
  for(const m of Object.values(media)){const inAudio=clips.some(c=>c.media===m.id&&laneById(c.lane).kind==='audio');if(inAudio&&m.blob.size<300e6)m.blob.arrayBuffer().then(b=>decodePeaks(m,b))}
  hist=[];hi=-1;commit();seek(0);say('Opened '+f.name+'.')}
@@ -931,13 +937,16 @@ $('#openProj').addEventListener('change',e=>{const f=e.target.files[0];e.target.
 let recording=false,rec=null,chunks=[],outBlob=null,outExt='mp4';
 const expBtn=$('#exp'),recTag=$('#recTag');
 const MP4=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4;codecs=avc1,mp4a','video/mp4'],WEBM=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
-function pickMime(){const list=S.fmt==='mp4'?MP4.concat(WEBM):WEBM.concat(MP4);for(const m of list)if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m;return''}
-if(window.MediaRecorder&&!MP4.some(m=>MediaRecorder.isTypeSupported(m)))$('#expNote').textContent='This browser can only record WebM. Open the page in Chrome or Safari to export MP4.';
+const WEBMA=['video/webm;codecs=vp9','video/webm;codecs=vp8'];
+function pickMime(){if(S.bg&&S.bg!=='video'){for(const m of WEBMA)if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m}const list=S.fmt==='mp4'?MP4.concat(WEBM):WEBM.concat(MP4);for(const m of list)if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m;return''}
+const EXPN=$('#expNote').textContent;
+function updExpNote(){const n=$('#expNote');if(S.bg&&S.bg!=='video'){n.textContent=WEBMA.some(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported(m))?'No video background: exports a WebM (VP9) with an alpha channel, so everything around the waves stays transparent. MP4 can’t hold transparency.':'This browser can’t record transparency. Use Chrome, Edge or Firefox.'}else n.textContent=window.MediaRecorder&&!MP4.some(m=>MediaRecorder.isTypeSupported(m))?'This browser can only record WebM. Open the page in Chrome or Safari to export MP4.':EXPN}
+updExpNote();
 async function startRec(){if(!window.MediaRecorder||!cv.captureStream){say('This browser can’t record the canvas.');return}
  const mime=pickMime();outExt=mime.includes('mp4')?'mp4':'webm';const st=cv.captureStream(30);for(const tk of recDest.stream.getAudioTracks())st.addTrack(tk);
  chunks=[];rec=new MediaRecorder(st,mime?{mimeType:mime,videoBitsPerSecond:16e6,audioBitsPerSecond:256e3}:{});
  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
- rec.onstop=()=>{outBlob=new Blob(chunks,{type:mime||'video/webm'});$('#outVid').src=URL.createObjectURL(outBlob);$('#saveNote').textContent='';$('#dlg').showModal()};
+ rec.onstop=()=>{outBlob=new Blob(chunks,{type:mime||'video/webm'});$('#outVid').src=URL.createObjectURL(outBlob);$('#outVid').classList.toggle('alpha',S.bg!=='video');$('#saveNote').textContent='';$('#dlg').showModal()};
  pause();seek(0);recording=true;recTag.classList.add('on');expBtn.textContent='■ Stop recording';rec.start(500);await play()}
 function stopRec(){if(!recording)return;recording=false;recTag.classList.remove('on');expBtn.textContent='● Record export';pause();try{rec.stop()}catch(e){}}
 expBtn.addEventListener('click',()=>recording?stopRec():startRec());
@@ -947,7 +956,7 @@ let dl=null;
 async function saveBlob(name,blob){if(dl)return dl.save({filename:name,data:blob});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);return{status:'saved'}}
 (async()=>{try{dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null}catch(e){dl=null}})();
 $('#save').addEventListener('click',async()=>{const n=$('#saveNote');if(!outBlob)return;
- try{await saveBlob('nandamp-3d-waves.'+outExt,outBlob);n.textContent='Saved.'}
+ try{await saveBlob('nandamp-3d-waves'+(S.bg!=='video'?'-alpha':'')+'.'+outExt,outBlob);n.textContent='Saved.'}
  catch(e){n.textContent=e&&e.code==='declined'?'Save cancelled.':'Couldn’t save ('+(e&&e.code||'error')+'). Right-click the video to save it instead.'}});
 
 /* ================= demo project ================= */
