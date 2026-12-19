@@ -1,0 +1,16 @@
+{
+ "file": "htdemucs.onnx",
+ "size": 174263526,
+ "parts": [
+  "htdemucs.onnx.part00",
+  "htdemucs.onnx.part01",
+  "htdemucs.onnx.part02",
+  "htdemucs.onnx.part03",
+  "htdemucs.onnx.part04",
+  "htdemucs.onnx.part05",
+  "htdemucs.onnx.part06",
+  "htdemucs.onnx.part07",
+  "htdemucs.onnx.part08"
+ ],
+ "sha256": "da9e5101ee0804d04933974b59d8aae9c862e80e14f2f24e7c74cae76bdbe748"
+}

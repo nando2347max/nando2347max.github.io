@@ -1,0 +1,21 @@
+STEMFORGE third-party components
+================================
+
+stemforge.html (bundled):
+- React 18, Zustand, idb-keyval: MIT
+- onnxruntime-web 1.23.0 (JS + ort/ wasm): MIT, (c) Microsoft Corporation
+- demucs-js DSP code (dsp.js, apply.js, wav-utils.js): MIT, (c) 2014 Kevin Gibbons and contributors
+
+lame.min.js:
+- lamejs (@breezystack/lamejs 1.2.7), a JavaScript port of LAME: LGPL-3.0.
+  Kept as a separate file so it can be replaced.
+
+model/htdemucs.onnx.part*:
+- Hybrid Transformer Demucs (htdemucs) weights, converted to ONNX by demucs-js.
+  Not covered by the MIT license: derived from weights published by Meta,
+  made available for personal and research use only.
+
+packs/:
+- Top Loops, Detroit Heatwave Trap Inflections (compiled by ProdScope from other
+  producers' kits, see its credits), Sludge soundkit previews: belong to their
+  respective creators and are included for use inside this site's tools.
