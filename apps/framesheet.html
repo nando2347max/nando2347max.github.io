@@ -88,7 +88,7 @@ video{display:none}
       <div class="row"><label>Number of frames</label><input type="number" id="exCount" min="1"></div>
       <div class="row"><label>Frames per row in sheet</label><input type="number" id="exCols" min="1"></div>
       <div class="row"><label>Frame size in sheet</label>
-        <select id="exScale"><option value="1">100 % (full)</option><option value="0.5">50 %</option><option value="0.25">25 %</option><option value="0.1">10 %</option><option value="0.05">5 %</option></select></div>
+        <select id="exScale"><option value="1">100 % (lossless)</option><option value="0.5">50 % (smaller)</option><option value="0.25">25 %</option><option value="0.1">10 %</option><option value="0.05">5 %</option></select></div>
       <div class="row"><label>Save every frame as picture</label><input type="checkbox" id="exFrames" checked></div>
       <div class="row"><label>Frame picture format</label><select id="exFmt"><option value="png">PNG (lossless)</option><option value="jpg">JPG (smaller)</option></select></div>
       <div class="row"><label>Save audio (WAV) for rebuilding</label><input type="checkbox" id="exAudio" checked></div>
@@ -2235,6 +2235,9 @@ function exCalc(){
   let msg = `<div class="big">${d.SW.toLocaleString()} × ${d.SH.toLocaleString()} px</div>`;
   msg += `${d.cols} per row × ${d.rows} rows · frame ${d.tw}×${d.th} · ${gp.toFixed(gp < 0.1 ? 3 : 2)} gigapixels`;
   msg += `\nraw size ${fmtBytes(d.SW * d.SH * 3)} — the PNG will be smaller`;
+  msg += +$("exScale").value === 1
+    ? `\n<span class="ok">✓ lossless: every frame is in the sheet pixel for pixel, exactly as in the frames folder</span>`
+    : `\n<span class="warn">⚠ frames are shrunk in the sheet, so zooming in shows less detail. Pick 100 % for no quality loss.</span>`;
   if (Math.max(d.SW, d.SH) > 300000) msg += `\n<span class="warn">⚠ over 300,000 px: Photoshop can't open this. Fewer frames per row or a smaller frame size fixes that.</span>`;
   else if (Math.max(d.SW, d.SH) > 30000) msg += `\n<span class="ok">opens in Photoshop (as a large document / .psb)</span>`;
   if (strip > STRIP_LIMIT) msg += `\n<span class="bad">✕ one row of frames is too wide for the browser (${fmtBytes(strip)}). Use fewer frames per row or a smaller frame size.</span>`;
